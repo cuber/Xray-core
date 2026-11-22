@@ -58,4 +58,29 @@ Linux splice 的 downlink 统计在 TCPConn.ReadFrom 返回后提交；测试回
 
 ## 导航
 
+## TCP Source Forwarding Amendment (2026-11-23)
+
+Freedom's existing `proxyProtocol: 1|2` preserves the accepted source/local TCP
+tuple when its backend is a Unix stream. Mixing a TCP source with a Unix backend
+address used to silently emit LOCAL/UNSPEC. Missing or incompatible IP metadata
+fails closed; ordinary TCP backends and Unix-origin forwarding keep their prior
+semantics. Ordinary VLESS Mux preserves accepted inlet metadata; public inlets
+must not enable client-supplied PROXY headers for this trust model.
+
+### Control Plane
+
+No new field or service: HandlerService.ListOutbounds already returns the loaded
+Freedom Config, including ProxyProtocol and DestinationOverride. Sidecar024
+renders these fields read-only and tests the real RPC. Portal-specific callback
+configuration is a dated non-goal for this local-only increment (2026-11-23).
+
+### Verification
+
+`proxy/freedom/proxy_header_test.go` checks serialized v1/v2 IPv4/IPv6 tuples,
+missing metadata rejection and unchanged TCP/Unix-origin forwarding. Sidecar024
+adds real VLESS/Mux -> Freedom UDS -> strict PROXY v2 -> TLS/H2 integration,
+including fresh versus pooled carrier lifetime. Existing UDS, Mux and Freedom
+regressions must still pass under race. Candidate builds use the repository's
+dual-platform wrapper, without replacing approved production artifacts.
+
 [技术计划](plan.md) · [任务](tasks.md) · [检查清单](checklists/requirements.md)
