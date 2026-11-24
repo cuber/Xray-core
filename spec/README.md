@@ -79,7 +79,13 @@ last in the original 001-008 reconstruction. Later features allocate new IDs.
 On 2026-09-27 the user authorized repository-local renumbering: old global
 005/006/007/008/009/010/011/012 map to local 001/002/003/004/005/006/007/008.
 Historical hashes, requirement IDs, test names and evidence filenames remain
-provenance, not allocations in the new sequence. Next spec: 028; next draft: 006.
+provenance, not allocations in the new sequence. Next spec: 028; next draft: 008.
+The optional [route-scoped PROXY override](../draft/006-route-proxy-protocol/spec.md)
+is Core draft006 (2026-11-23), deferred without implementation or deployment authority.
+The optional [egress-aware OB/track metadata](../draft/007-egress-aware-observatory/spec.md)
+is Core draft007 (2026-11-24), deferred with a verification plan and Sidecar
+draft005 companion. Current operation keeps independent business OB and leaves
+Core unchanged; the draft is not an implementation backlog item.
 The [thresholdLeastPing contract](027-threshold-least-ping/spec.md) (first written as a leastPing maxRTT setting, renamed and rewritten 2026-11-15) was promoted from draft005 to spec027
 on 2026-11-14 after design clarification and the operator's promotion request. Draft005 remains reserved;
 the authoritative documents were moved, not duplicated. It is not implemented and does not authorize deployment.

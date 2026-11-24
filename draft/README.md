@@ -12,10 +12,12 @@ documents and record the mapping here; never keep two authoritative copies.
 | 003 | Promoted 2026-10-22; ID reserved | [spec013: sing-mux inbound multiplexing](../spec/013-sing-mux-inbound/spec.md); consumer [Sidecar spec010](../../xray-sidecar/spec/010-entry-multiplex/spec.md), promoted from its draft001 |
 | 004 | Promoted 2026-10-30; ID reserved | [spec015: observatory force down](../spec/015-observatory-force-down/spec.md); consumers [Sidecar spec015](../../xray-sidecar/spec/015-cdt-quota-guard/spec.md), [xray-config spec016](../../xray-config/spec/016-ahk-cdt-quota/spec.md) |
 | 005 | Promoted 2026-11-14; ID reserved | [spec027: thresholdLeastPing](../spec/027-threshold-least-ping/spec.md): a new balancer strategy with a required RTT limit, optional recoverRTT hysteresis, fallback weighed by its own result, degraded and explicit terminal outcomes, observation-driven decisions; implementation not started |
+| 006 | Draft / Deferred, 2026-11-23 | [Route-scoped PROXY protocol override](006-route-proxy-protocol/spec.md): current route/Freedom boundaries, optional typed per-dispatch Inherit/Disable/Force policy, concurrency/chain/Mux isolation, control plane and [verification plan](006-route-proxy-protocol/tests.md). No current active consumer need; no implementation or deployment authorized. |
+| 007 | Draft / Deferred, 2026-11-24 | [Egress-aware observatory tracking](007-egress-aware-observatory/spec.md): one physical Sidecar OB response, independently fresh per-business metadata gates on track, additive runtime visibility and [verification plan](007-egress-aware-observatory/tests.md). Current decision remains independent OB per business, without Core changes; producer policy belongs to Sidecar draft005. No implementation/build/deployment authorized. |
 
 On 2026-10-05 the user explicitly assigned this proposal draft002 and requested
 its installation in the canonical Core repository, not a cache clone. The earlier
 [declarative node configuration draft001](../../xray-config/draft/README.md)
 remains owned by xray-config (now superseded by its spec010); its documents are not copied here. This explicit
 allocation does not establish a shared cross-repository counter. Core draft001
-has no allocated proposal; the next Core draft is 006.
+has no allocated proposal; the next Core draft is 008.

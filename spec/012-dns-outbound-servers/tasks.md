@@ -68,16 +68,26 @@ when the handler drops its tag). Existing ordering tests unchanged and passing.
   sniff replay, concurrent users and VLESS Mux; unchanged generic loopback boundary.
 - [ ] T015 Race/format/vet/full local regressions; local commit of owned changes,
   dual-platform candidate build without changing approved production artifacts.
-- [ ] T016 All three Akile native isolated functional/accounting cases, then
+- [x] T016 All three Akile native isolated functional/accounting cases, then
   the gate-plan-selected A/B rotations with installed-service/hash fences.
-- [ ] T017 Record actual failures, results, cleanup and limitations; production
+- [x] T017 Record actual failures, results, cleanup and limitations; production
   WDA configuration cutover remains separate, TODO-065 not prematurely closed.
 
-Local evidence2026-11-24: the new Freedom matrix and dispatcher regressions pass
+Local evidence 2026-11-24: the new Freedom matrix and dispatcher regressions pass
 three race rounds, including direct/ordinary-loopback/pre-resolving-loopback
-counter controls. Formatting and vet pass. The full suite ran3830 passing tests
-and76 conditional skips, but is not green: TestHy2LossRecoveryMaxAckDelay failed
-its20ms wall-clock difference assertion. A fixed30-run diagnostic also failed
+counter controls. Formatting and vet pass. The full suite ran 3830 passing tests
+and 76 conditional skips, but is not green: TestHy2LossRecoveryMaxAckDelay failed
+its 20ms wall-clock difference assertion. A fixed 30-run diagnostic also failed
 on unchanged b71f8c0 (1/30) and the candidate (5/30); this patch does not modify
 Hy2/QUIC code or that test. Keep the failure visible, not waived by new-feature
-passes. Candidate build and Akile results remain pending below.
+passes. T015's build is complete (clean same-revision Darwin/Linux candidate
+c071ae37); its whole-repository green gate remains unchecked solely for that
+recorded legacy timing failure. No implementation or new functional test is pending.
+
+Akile evidence: all three same-revision native runs passed 34 cases/subcases with
+zero skips/failures. L2 baseline b71f8c0 versus c071ae37 passed HK/LA server
+rotations, each case using 600s chaos + 120s quiet and enabled domain traffic.
+No corruption, quiet TCP failures, panic, retained H2 carriers or installed-service
+changes; FD/goroutines returned near baseline. The config test suite passed 2502
+tests with one unrelated opt-in rehearsal skip. Final evidence and limitations
+are in freedom-target-lookup.md; no production WDA cutover or push occurred.
