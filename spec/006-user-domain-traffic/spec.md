@@ -55,6 +55,29 @@ Then 按用户确认的以下契约验证，保留历史重建证据与后续修
 要求与原树相等。[测试矩阵](tests.md) 记录正/负向实测，证据区分原 Core 与新 worktree。
 定向 race、临时跨仓库联测不代替父进程的最终全量测试或正式构建；不宣称生产已变更。
 
+## 2026-11-24 Mux 与嗅探并发修复
+
+Core012 Freedom 验证中的真实 VLESS Mux/sniff/race 用例发现：Dispatch 的上行域名
+writer 在生产线程读取 Outbound.Target，而嗅探线程可能同时改写 Target，存在数据竞争。
+归属本规格，作为 DNS 修复候选的前置窄修；不修改路由、sniff、完整用户 Stats 或 RPC。
+
+getLink 与 WrapLink 对齐：域名上行计数位于消费 reader，嗅探缓存只消费计数一次，
+缓存重放不重复统计；不再在对端生产 writer 中读取会变的路由元数据。
+普通用户上行计数仍留在原 writer，写入成功前后的原有语义不变。
+不添加全局锁、共享 skip-statistics 标记或对 session.Outbound 的通用锁。
+
+确定性回归 TestDomainTrafficDispatchCountsConsumptionNotConcurrentWrites 先证实
+旧实现提前计数，再验证未消费不计域名、普通用户计数不变、缓存消费/重放仅计一次。
+集成回归由 Core012 的 TestFreedomBoundDNSVLESSExactAccounting 覆盖两用户/两域名，
+域名统计开关、Mux 开关、sniff 开关及真实 Stats RPC；必须通过三轮 race。
+候选还需整库回归及 Akile L2 稳定性门禁，本段不是已完成验收或部署声明。
+
+## Control Plane
+
+本次内部并发修复不引入新配置、状态或计数种类。既有 StatsService 的用户计数与
+GetDomainTrafficBuckets 是验收数据源：消费后实际字节不变，domain-disabled 返回语义不变。
+Sidecar/Portal 沿用现有统计接口，本增量不新增 UI 字段；不得把修复解释为通用 loopback 去重。
+
 ## 导航
 
 [技术计划](plan.md) · [任务](tasks.md) · [检查清单](checklists/requirements.md)

@@ -23,3 +23,9 @@
 3. Sidecar snapshot 校验保持原子失败；真实子进程 kill/restart 仅操作临时路径与测试 PID。
 4. 分别做定向 race，并用临时 modfile 指向 xray-core-spec 跨消费者验证，不改版本 pin。
 5. 更新本规格与 001 evidence；由父流程统一全量回归及每仓库规格提交，不部署。
+
+## 2026-11-24 消费端计数
+
+Core012 验证揭示的 Mux/sniff 元数据竞争单独归本规格：getLink 的域名上行 writer
+改为消费 reader，普通用户 writer 不动；sniffer 接受 TimeoutReader，而非断言裸 pipe。
+确定性消费/重放回归与真实 VLESS Mux 三轮 race 均必须通过，再进入共享 Akile L2 门禁。

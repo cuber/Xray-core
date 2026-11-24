@@ -16,3 +16,8 @@ Core 当前复验见 [tests.md](tests.md)，消费者责任转至
 - [x] T007 [US-001] 修复回拨/cursor 溢出、sniff data+error 缓存、快照校验；完成三次定向 race 与临时 modfile 联测。
 - [x] T008 [US-001] 记录子进程/故障注入/heap证据的覆盖边界，以及 build wrapper 拒绝 linked worktree 的真实结果。
 - [x] T009 [US-001] 父进程完成最终全量测试、双平台构建条件核验及每仓库统一规格提交；结果见 001/acceptance.md，未部署。
+
+- [ ] T010 [2026-11-24] getLink 的域名上行计数移到消费 reader，普通用户 Stats 不变；
+  确定性负例、缓存重放与真实 VLESS Mux/sniff 三轮 race、整库和 Akile 门禁。
+  实现及三轮定向 race 已通过；整库已执行但 Hy2 的既有20ms时间差断言失败，
+  未修改基线亦可复现。未修改其代码或放宽门槛，不宣称整库全绿；Akile 结果待补。

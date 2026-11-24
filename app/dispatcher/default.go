@@ -192,7 +192,7 @@ func (d *DefaultDispatcher) getLink(ctx context.Context) (*transport.Link, *tran
 		if user != nil {
 			email = user.Email
 		}
-		inboundLink.Writer = &DomainTrafficWriter{User: email, Recorder: d.domainTraffic, Outbound: session.OutboundsFromContext(ctx), Uplink: true, Writer: inboundLink.Writer}
+		outboundLink.Reader = &DomainTrafficReader{User: email, Recorder: d.domainTraffic, Outbound: session.OutboundsFromContext(ctx), Reader: outboundLink.Reader}
 		outboundLink.Writer = &DomainTrafficWriter{User: email, Recorder: d.domainTraffic, Outbound: session.OutboundsFromContext(ctx), Writer: outboundLink.Writer}
 	}
 
@@ -310,7 +310,7 @@ func (d *DefaultDispatcher) Dispatch(ctx context.Context, destination net.Destin
 	} else {
 		go func() {
 			cReader := &cachedReader{
-				reader: outbound.Reader.(*pipe.Reader),
+				reader: outbound.Reader.(buf.TimeoutReader),
 			}
 			outbound.Reader = cReader
 			result, err := sniffer(ctx, cReader, sniffingRequest.MetadataOnly, destination.Network)

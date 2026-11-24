@@ -8,6 +8,7 @@ import (
 	"time"
 
 	coreStats "github.com/xtls/xray-core/app/stats"
+	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/buf"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
@@ -209,5 +210,42 @@ func TestDomainTrafficSniffCacheReplayCountsOnce(t *testing.T) {
 				t.Fatal("sniff/replay altered complete user Stats")
 			}
 		})
+	}
+}
+
+func TestDomainTrafficDispatchCountsConsumptionNotConcurrentWrites(t *testing.T) {
+	s := newTrafficContractStats(t)
+	d := &DefaultDispatcher{policy: trafficContractPolicy{}, stats: s, domainTraffic: s}
+	ctx := session.ContextWithInbound(context.Background(), &session.Inbound{User: &protocol.MemoryUser{Email: "alice"}})
+	ctx = session.ContextWithOutbounds(ctx, []*session.Outbound{{Target: xnet.TCPDestination(xnet.DomainAddress("example.test"), 443)}})
+	in, out := d.getLink(ctx)
+	defer common.Interrupt(in.Reader)
+	defer common.Interrupt(in.Writer)
+	defer common.Interrupt(out.Reader)
+	defer common.Interrupt(out.Writer)
+	if err := in.Writer.WriteMultiBuffer(buf.MergeBytes(nil, make([]byte, 100))); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.entries) != 0 {
+		t.Fatal("domain attribution ran on the producer before dispatch/sniff consumed data")
+	}
+	if got := s.GetCounter("user>>>alice>>>traffic>>>uplink").Value(); got != 100 {
+		t.Fatalf("ordinary user Stats changed: %d", got)
+	}
+	cache := &cachedReader{reader: out.Reader.(buf.TimeoutReader)}
+	defer cache.Interrupt()
+	b := buf.New()
+	defer b.Release()
+	if err := cache.Cache(b, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	mb, err := cache.ReadMultiBuffer()
+	if err != nil || mb.Len() != 100 {
+		buf.ReleaseMulti(mb)
+		t.Fatalf("sniff replay = %d, %v", mb.Len(), err)
+	}
+	buf.ReleaseMulti(mb)
+	if got := s.entries[[2]string{"alice", "example.test"}]; got != [2]uint64{100, 0} {
+		t.Fatalf("sniff replay counted bytes twice: %v", got)
 	}
 }
