@@ -132,7 +132,7 @@ Totals read quic-go's atomic counters. The handler's connection set is held unde
 | FR-003 | R1 `ackElicitingThreshold`, `initialRttMs`, `ptoBackoffLimit` and the two loss thresholds change exactly their timer or threshold | quic-go fork unit |
 | FR-004 | R2: small datagrams and tails are copied as defined (delay, at most once); receivers drop the copies and count them; copies stay outside loss recovery, congestion control and pacing; a full send queue skips the copy without a panic or a delay to the original; probes are never copied | quic-go fork unit and integration |
 | FR-005 | JSON to proto to `quic.Config` for Hy2 dialer and listener, masque and splithttp HTTP/3; out-of-range values, a delay without a copy mode, and `maxAckDelayMs` on a parroting Hy2 or XHTTP outbound fail `run -test` | infra/conf unit; transport unit |
-| FR-006 | Loss relay: a local UDP relay drops chosen datagrams of a Hy2 connection. A request whose first datagram is dropped completes within RTT + `maxAckDelayMs` + 15 ms with `maxAckDelayMs` 2, against at least 20 ms more by default (the advertised values differ by 23 ms). With `duplicateMaxSize` covering the request, it completes as if nothing was lost. Under a 300 ms blackout, `ptoBackoffLimit` 1 finishes within one PTO of the blackout's end | transport integration |
+| FR-006 | Loss relay: drop chosen datagrams of a Hy2 connection. On a controlled clock and simulated 2 ms path, a request whose first datagram is dropped completes within RTT + `maxAckDelayMs` + 15 ms with `maxAckDelayMs` 2, against at least 20 ms more by default (the advertised values differ by 23 ms). Each measured request must increment the PTO counter; handshake PTOs cannot satisfy this check. A separate real-UDP test verifies exact recovery and a new PTO for default and tuned parameters, recording wall-clock timings diagnostically. With `duplicateMaxSize` covering the request, it completes as if nothing was lost. Under a 300 ms blackout, `ptoBackoffLimit` 1 finishes within one PTO of the blackout's end | controlled-clock Hy2 integration and real UDP |
 | FR-007 | R3 through a real gRPC server on a started instance: a Hy2 inbound and outbound with default and with configured parameters; totals stay monotonic when the outbound's connection is replaced; effective values match; rows are bounded; an unknown tag returns not found | started-instance CP-7 test |
 | FR-008 | `xray api quicstats` text and `-json`, against a fake handler server and an older Core (`Unimplemented`) | CLI test |
 | FR-009 | Loss counters do not depend on the congestion controller. With a custom controller installed through `SetCongestionControl` (Hy2's BBR and Brutal), losses and spurious losses are counted, including the packets a PTO probe retransmits. Cubic's loss-detection counts equal today's for the same packets, nothing is counted twice, and a PTO raises no congestion event | quic-go fork unit; loss relay; netem |
@@ -140,6 +140,8 @@ Totals read quic-go's atomic counters. The handler's connection set is held unde
 
 ## Control Plane
 
+- The 2026-11-25 deterministic regression-fixture correction changes no production
+  field, timer, counter or RPC; it verifies the existing PTO counter's increment.
 - **Configuration (CP-2).** The new fields come back through `ListInbounds` and `ListOutbounds` as part of the
   stream settings. `GetQuicStats` reports the effective values the connections run with.
 - **Runtime state (CP-1, CP-2, CP-4).** Loss, timers, copies and connections per handler through

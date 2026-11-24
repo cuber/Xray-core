@@ -52,6 +52,18 @@
 - `transport/internet/quic_stats_test.go`: the set (nil, replacement, bounded rows).
 - `transport/internet/hysteria/loss_recovery_test.go`: FR-006, a real Hy2 listener and client on loopback whose
   client socket drops chosen datagrams, like `handshake_loss_test.go`.
+  The max-ACK-delay performance comparison uses `testing/synctest` and the pinned
+  quic-go's `testutils/simnet` packet connections (1 ms each direction), not kernel
+  scheduling. The fixture still negotiates actual QUIC/Hy2 and exercises the
+  existing config-to-library path; only its packet factory is injected. Keep the
+  original 17 ms tuned bound and 20 ms improvement bound. A separate kernel-UDP
+  test drops outgoing 1-RTT datagrams until a new PTO, then requires the exact
+  echoed byte and a strictly increased PTO count for default and tuned parameters,
+  with a bounded request deadline. This avoids a real ACK-only datagram consuming
+  a first-packet injection without losing the request. Run both tests
+  with and without `-race`, repeated 30 times. As a negative control, a test-only
+  Go overlay that suppresses the maxAckDelay mapping must fail the controlled
+  comparison; never modify production mapping or relax a threshold to get green.
 - `app/proxyman/command/quic_stats_contract_test.go`: FR-007 on a started instance through a real gRPC server.
 - `main/commands/all/api/quic_stats_test.go`: FR-008.
 - `transport/internet/hysteria/netem_test.go` (`linux` only) and `testing/netem/run.sh`: FR-010. The runner

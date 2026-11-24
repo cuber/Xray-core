@@ -15,9 +15,37 @@
 - [x] T010 Full suite, race, format (done); `xrayctl build core` (`go version -m` names the replacement); `xrayctl gate plan`
   and its gate with default and spec024 parameters. The forked dependency is recorded by spec001 FR-012 (spec022);
   `inventory.md` is the 2026-09-27 audit and stays as it is.
+- [x] T012 Correct the max-ACK-delay regression fixture (2026-11-25): controlled
+  clock with unchanged performance thresholds; independent real-UDP PTO recovery;
+  fixed 30-run normal/race checks, mapping-disabled negative control, affected
+  package race and full-suite/format regression. No production QUIC change.
 
 ## Evidence
 
+- 2026-11-25 T012: corrected the test fixture, not Hy2/quic-go production code.
+  The former real-clock comparison failed twice under the three-round race gate
+  (19.602417ms and19.761875ms improvements versus the20ms floor). The replacement
+  negotiates actual Hy2 over the pinned library's simulated2ms path inside
+  `synctest`: default31ms, tuned8ms; original17ms/20ms assertions retained.
+  The bubble owns its logger channels, avoiding an out-of-bubble global logger
+  preventing time advancement. The normal logger is restored afterwards.
+  A first real-UDP draft still let an ACK-only packet consume `dropFirst`, so its
+  PTO assertion failed once in30 race runs; dropping1-RTT packets until a new PTO
+  removes that ambiguity. Final controlled and kernel-UDP tests each passed a
+  fixed30 runs normally and with race. A Go-overlay negative control suppressing
+  only the maxAckDelay mapping produced31ms for both variants and failed both
+  performance assertions, as required. The overlay was not committed or used
+  for release builds.
+  Full suite:3838 test/subtest passes,76 conditional skips,111 passing packages,
+  72 packages without runnable tests, no failures. Eight affected packages passed
+  `-race -count=3` (`hysteria`, `quicrecovery`, dispatcher, DNS, outbound manager,
+  Freedom, router and routing RPC); format gate passed. Logs in the consuming
+  Config workspace: `.cache/hy2-ack-final-20261125.log`,
+  `.cache/hy2-ack-race-final-20261125.log`,
+  `.cache/hy2-ack-negative-20261125/result.log`,
+  `.cache/core-race-fixed-20261125.log` and
+  `.cache/core-full-fixed-20261125.jsonl`. Original failures remain recorded;
+  public opt-in/platform skips and fleet deployment are not claimed covered.
 - 2026-11-07 T002–T005: in the fork, [spec001 tasks](../../../quic-go/spec/001-loss-recovery/tasks.md). The spec-kit
   (`533e1b9f`) and three commits, `90940e89` (config and recovery), `1db03ecc` (copies), `afe4141e` (counters). The
   fork's suite with go1.27.0 passes before and after each commit, with `-race` on the touched packages. On the

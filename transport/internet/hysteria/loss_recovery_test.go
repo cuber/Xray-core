@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/x509"
+	"fmt"
 	"io"
 	stdnet "net"
 	"net/http"
@@ -11,10 +12,14 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/apernet/quic-go"
 	"github.com/apernet/quic-go/quicvarint"
+	"github.com/apernet/quic-go/testutils/simnet"
+	"github.com/xtls/xray-core/common"
+	"github.com/xtls/xray-core/common/log"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/transport/internet"
 	"github.com/xtls/xray-core/transport/internet/quicrecovery"
@@ -87,6 +92,8 @@ type lossyOptions struct {
 	// proxy writes them (serveHeaders), and the server sends through a lossy socket too. No stream is opened
 	// before the test's first request.
 	headers bool
+	// packet replaces kernel UDP with a controlled network for clock-sensitive tests.
+	packet func() (stdnet.PacketConn, error)
 }
 
 // newLossyHy2 starts a Hy2 listener that echoes each stream back, and connects a client to it.
@@ -113,7 +120,13 @@ func newLossyHy2With(t *testing.T, clientParams, serverParams *internet.QuicPara
 
 	// No MTU probes, as on the fleet's Hy2 paths: the drop functions pick the next datagram the client sends.
 	clientParams, serverParams = quietParams(clientParams), quietParams(serverParams)
-	packet, err := stdnet.ListenPacket("udp4", "127.0.0.1:0")
+	listenPacket := opts.packet
+	if listenPacket == nil {
+		listenPacket = func() (stdnet.PacketConn, error) {
+			return stdnet.ListenPacket("udp4", "127.0.0.1:0")
+		}
+	}
+	packet, err := listenPacket()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +165,7 @@ func newLossyHy2With(t *testing.T, clientParams, serverParams *internet.QuicPara
 	go l.keepAccepting()
 	t.Cleanup(func() { l.Close() })
 
-	raw, err := stdnet.ListenPacket("udp4", "127.0.0.1:0")
+	raw, err := listenPacket()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,25 +271,71 @@ func dropUntil(deadline time.Time) func([]byte) bool {
 }
 
 func TestHy2LossRecoveryMaxAckDelay(t *testing.T) {
-	lost := func(params *internet.QuicParams) (time.Duration, internet.QuicCounters) {
-		h := newLossyHy2(t, params, params)
-		h.loss.setDrop(dropFirst())
-		elapsed := h.roundTrip(t, 0xfe)
-		return elapsed, h.stats()
-	}
-	slow, slowStats := lost(nil)
-	fast, fastStats := lost(&internet.QuicParams{MaxAckDelayMs: 2})
-	t.Logf("a request whose first datagram was lost took %s by default, %s with maxAckDelayMs 2", slow, fast)
-	if fast > 2*time.Millisecond+15*time.Millisecond {
-		t.Errorf("with maxAckDelayMs 2 the PTO recovers within RTT + 2 ms + 15 ms, took %s", fast)
-	}
-	if slow-fast < 20*time.Millisecond {
-		t.Errorf("the default 25 ms max_ack_delay costs at least 20 ms more: %s against %s", slow, fast)
-	}
-	for _, s := range []internet.QuicCounters{slowStats, fastStats} {
-		if s.PTOCount == 0 {
-			t.Errorf("a lone lost request is recovered by a PTO: %+v", s)
+	defer log.RegisterHandler(log.NewLogger(log.CreateStdoutLogWriter()))
+	synctest.Test(t, func(t *testing.T) {
+		// The default logger's channels predate the bubble and prevent its clock advancing.
+		logger := log.NewLogger(log.CreateStdoutLogWriter())
+		log.RegisterHandler(logger)
+		t.Cleanup(func() { common.Close(logger) })
+		lost := func(params *internet.QuicParams) time.Duration {
+			network := &simnet.Simnet{Router: &simnet.PerfectRouter{}}
+			link := simnet.NodeBiDiLinkSettings{Latency: time.Millisecond}
+			server := network.NewEndpoint(&stdnet.UDPAddr{IP: stdnet.IPv4(127, 0, 0, 1), Port: 40001}, link)
+			client := network.NewEndpoint(&stdnet.UDPAddr{IP: stdnet.IPv4(127, 0, 0, 1), Port: 40002}, link)
+			if err := network.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := network.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			packets := []stdnet.PacketConn{server, client}
+			h := newLossyHy2With(t, params, params, lossyOptions{packet: func() (stdnet.PacketConn, error) {
+				packet := packets[0]
+				packets = packets[1:]
+				return packet, nil
+			}})
+			before := h.stats().PTOCount
+			h.loss.setDrop(dropFirst())
+			if err := h.conn.SetDeadline(time.Now().Add(time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			elapsed := h.roundTrip(t, 0xfe)
+			if h.stats().PTOCount <= before {
+				t.Fatal("the lost request must cause a new PTO, not reuse handshake counters")
+			}
+			return elapsed
 		}
+		slow := lost(nil)
+		fast := lost(&internet.QuicParams{MaxAckDelayMs: 2})
+		t.Logf("controlled-clock lost request: default=%s maxAckDelayMs=2=%s", slow, fast)
+		if fast > 2*time.Millisecond+15*time.Millisecond {
+			t.Errorf("with maxAckDelayMs 2 the PTO recovers within RTT + 2 ms + 15 ms, took %s", fast)
+		}
+		if slow-fast < 20*time.Millisecond {
+			t.Errorf("the default 25 ms max_ack_delay costs at least 20 ms more: %s against %s", slow, fast)
+		}
+	})
+}
+
+func TestHy2LossRecoveryMaxAckDelayUDP(t *testing.T) {
+	for _, delay := range []uint32{0, 2} {
+		t.Run(fmt.Sprintf("delay-%d", delay), func(t *testing.T) {
+			h := newLossyHy2(t, &internet.QuicParams{MaxAckDelayMs: delay}, &internet.QuicParams{MaxAckDelayMs: delay})
+			before := h.stats().PTOCount
+			// A real scheduler may send an ACK-only packet first. Drop until a PTO
+			// instead of letting that unrelated packet consume the loss injection.
+			h.loss.setDrop(func([]byte) bool { return h.stats().PTOCount == before })
+			if err := h.conn.SetDeadline(time.Now().Add(time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			elapsed := h.roundTrip(t, 0xfe)
+			if h.stats().PTOCount <= before {
+				t.Fatal("the real UDP loss must cause a new PTO")
+			}
+			t.Logf("real UDP lost request: maxAckDelayMs=%d elapsed=%s", delay, elapsed)
+		})
 	}
 }
 
