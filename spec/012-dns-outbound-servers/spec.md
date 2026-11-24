@@ -12,6 +12,9 @@
 - Implementation status: selection (US-001–US-003) implemented on `develop`
   (`a0831478`, 2026-10-20); control plane (US-004) implemented 2026-10-20. Rollout is
   tracked in xray-config/spec/008.
+- 2026-11-24: Freedom target resolution extension approved and implementing
+  (US-005, FR-013–FR-017). See [contract and verification](freedom-target-lookup.md).
+  The original handler-only scope below is superseded only where stated there.
 
 ## Problem And Goal
 
@@ -53,7 +56,7 @@ the same name differently.
 1. Given a config without `outboundTags`, When any lookup runs, Then server order,
    fallback, caches and results equal the baseline.
 2. Given a restricted server exists, When an untagged lookup runs (routing
-   `domainStrategy`, `sockopt.domainStrategy`, freedom, observatory, DNS outbound),
+   `domainStrategy`, non-Freedom proxy-server socket resolution, observatory, DNS outbound),
    Then the restricted server is never used, neither as a domain match nor as fallback.
 
 ### US-004 — Control-plane visibility (P1)
@@ -76,7 +79,8 @@ gRPC client on its API listener.
   means unrestricted. Entries must be non-empty and unique within one server; the
   same tag may appear on several servers, which then form its ordered list.
 - FR-002: `targetStrategy` resolution in the outbound handler passes the handler's
-  own tag with the lookup. No other lookup path carries an outbound tag.
+  own tag with the lookup. Freedom business-target resolution also carries its
+  own tag under FR-013; unrelated lookup paths stay untagged.
 - FR-003: For a lookup with tag T that at least one server lists: only servers
   listing T are eligible, in configured order, with their domain rules still
   prioritizing among them. Fallback to any other server never happens, regardless
@@ -102,6 +106,20 @@ gRPC client on its API listener.
   and lists no servers.
 - FR-012: Addresses carry no URL userinfo. The response size is bounded by the
   configured servers; reading cache sizes takes each cache's read lock only.
+- FR-013: Freedom business-target resolution carries its own outbound tag and
+  the request's owning Core DNS client, including socket dialing, final-rule
+  pre-resolution and subsequent UDP packet destinations. No global-instance fallback.
+- FR-014: A generic handler's tagged target lookup uses the request-owned Core
+  too. VLESS/SOCKS proxy-server lookups remain untagged; a chain never borrows
+  another handler's business-target DNS binding.
+- FR-015: Preserve force/non-force semantics, IP-family/source constraints,
+  per-session UDP address stability, finalRules, redirect and UDS behavior.
+- FR-016: A direct Freedom WDA-equivalent path needs no dispatcher re-entry.
+  User and enabled domain bytes equal actual payload in both directions, including
+  concurrent/sniffed/multiplexed streams. Generic loopback accounting is unchanged.
+- FR-017: Existing DNSService/StatsService runtime RPCs verify loaded DNS views,
+  cache isolation and exact counters together with real DNS/echo observations.
+  No new mutable state or RPC is introduced by this resolution bug fix.
 
 ## Control Plane
 
@@ -115,8 +133,9 @@ mutating RPC is added.
 ## Non-Goals
 
 - Dynamic or per-query ECS; Sidecar owns per-exit subnets.
-- Tagging `sockopt.domainStrategy`, freedom `domainStrategy`, routing
-  `domainStrategy`, observatory or Lua lookups.
+- Tagging non-Freedom proxy-server socket resolution, routing `domainStrategy`,
+  observatory or Lua lookups. Freedom's own business-target socket lookups are
+  included by the2026-11-24 extension.
 - Validating that a tag names an existing outbound (unknown tags never match).
 - New transports such as DoT.
 
@@ -142,8 +161,9 @@ mutating RPC is added.
 
 ## Clarifications And Decisions
 
-- 2026-10-20: Only `targetStrategy` carries the tag. Mother-host and freedom
-  dials originate from the node itself, so their answers should not use an exit's view.
+- 2026-10-20 original scope: only `targetStrategy` carried the tag. The2026-11-24
+  extension supersedes the exclusion for Freedom's business targets, not for
+  unrelated proxy-server socket lookups.
 - 2026-10-20: Strict isolation without fallback; the user wants an exit to fail when
   its resolver path fails ("sidecar 挂了就让节点失败").
 - 2026-10-20: Per-server caches keep working and are isolated by server. The Lazy

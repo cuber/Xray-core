@@ -109,11 +109,17 @@ func LookupForOutboundIP(domain string, strategy DomainStrategy, localAddr net.A
 
 // LookupForIPContext never borrows another instance's DNS client.
 func LookupForIPContext(ctx context.Context, domain string, strategy DomainStrategy, localAddr net.Address) ([]net.IP, error) {
+	return LookupForOutboundIPContext(ctx, domain, strategy, localAddr, "")
+}
+
+// LookupForOutboundIPContext resolves a business target through its owning Core
+// and explicit outbound view, never through the package-global DNS client.
+func LookupForOutboundIPContext(ctx context.Context, domain string, strategy DomainStrategy, localAddr net.Address, outboundTag string) ([]net.IP, error) {
 	var client dns.Client
 	if ResolveDNSClient != nil {
 		client = ResolveDNSClient(ctx)
 	}
-	return lookupForIP(client, domain, strategy, localAddr, "")
+	return lookupForIP(client, domain, strategy, localAddr, outboundTag)
 }
 
 func lookupForIP(dnsClient dns.Client, domain string, strategy DomainStrategy, localAddr net.Address, outboundTag string) ([]net.IP, error) {
@@ -257,6 +263,7 @@ func DialSystem(ctx context.Context, dest net.Destination, sockopt *SocketConfig
 	var src net.Address
 	outbounds := session.OutboundsFromContext(ctx)
 	var outboundName string
+	var outboundTag string
 	var origTargetAddr net.Address
 	if len(outbounds) > 0 {
 		ob := outbounds[len(outbounds)-1]
@@ -264,6 +271,9 @@ func DialSystem(ctx context.Context, dest net.Destination, sockopt *SocketConfig
 			src = ob.Gateway
 		}
 		outboundName = ob.Name
+		if outboundName == "freedom" {
+			outboundTag = ob.Tag
+		}
 		origTargetAddr = ob.OriginalTarget.Address
 		if origTargetAddr == nil {
 			origTargetAddr = ob.Target.Address
@@ -283,7 +293,7 @@ func DialSystem(ctx context.Context, dest net.Destination, sockopt *SocketConfig
 		if outboundName == "freedom" && dest.Network == net.Network_UDP && origTargetAddr != nil && src == nil {
 			finalStrategy = finalStrategy.GetDynamicStrategy(origTargetAddr.Family())
 		}
-		ips, err := LookupForIPContext(ctx, dest.Address.Domain(), finalStrategy, src)
+		ips, err := LookupForOutboundIPContext(ctx, dest.Address.Domain(), finalStrategy, src, outboundTag)
 		if err != nil {
 			errors.LogErrorInner(ctx, err, "failed to resolve ip")
 			if sockopt.DomainStrategy.ForceIP() {

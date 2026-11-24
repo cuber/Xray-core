@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/miekg/dns"
 	"github.com/xtls/xray-core/app/dispatcher"
@@ -110,6 +111,23 @@ func TestOutboundBoundServersIsolateAnswersAndCaches(t *testing.T) {
 			if err != nil || !got.Equal(want) {
 				t.Fatalf("round %d tag %q = %v, %v; want %v", round, tag, got, err, want)
 			}
+			// DNS result publication precedes cache insertion. Observe insertion
+			// before asserting that the next lookup is a cache hit.
+			index := 2
+			if tag == "exit-a" {
+				index = 0
+			} else if tag == "exit-b" {
+				index = 1
+			}
+			for deadline := time.Now().Add(time.Second); ; {
+				if client.(*DNS).ControlSnapshot().Servers[index].CacheEntries == 1 {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("DNS cache insertion did not complete")
+				}
+				time.Sleep(time.Millisecond)
+			}
 		}
 	}
 	// The second round came from each server's own cache.
@@ -198,7 +216,7 @@ func TestTargetStrategyUsesItsOutboundServers(t *testing.T) {
 	manager := v.GetFeature(outbound.ManagerType()).(outbound.Manager)
 
 	for _, tag := range []string{"exit-a", "exit-b"} {
-		ctx := session.ContextWithOutbounds(context.Background(), []*session.Outbound{{
+		ctx := session.ContextWithOutbounds(context.WithValue(context.Background(), core.XrayKey(1), v), []*session.Outbound{{
 			Target: net.TCPDestination(net.DomainAddress("target.example"), 443),
 		}})
 		reader, writer := pipe.New()

@@ -2,6 +2,8 @@
 
 - Spec: [spec.md](spec.md)
 - Status: Implemented (selection `a0831478`; control plane US-004).
+- Freedom extension: implementing,2026-11-24; authoritative incremental design
+  and matrix in [freedom-target-lookup.md](freedom-target-lookup.md).
 
 ## Technical Context
 

@@ -55,3 +55,29 @@ when the handler drops its tag). Existing ordering tests unchanged and passing.
   0 with `disableCache`), default port 53, system resolver without `dns`, and
   `Unimplemented` without the service. Keeping userinfo fails it. `go test -race`
   for `app/dns/...` and `infra/conf`, and full `go test ./...`, pass.
+
+## US-005 Freedom target lookup,2026-11-24
+
+- [x] T011 Reproduce tagged Freedom JSON failure and exact Stats RPC accounting;
+  include independent resolver/client-owner and generic loopback negative controls.
+- [x] T012 Context-owned tagged helper; generic handler, Freedom finalRules,
+  socket resolution and multi-target UDP; no proxy-server DNS tag propagation.
+- [x] T013 IPv4/IPv6, force failures/cache isolation, hosts/FakeDNS/defaults,
+  UDS and TCP/UDP dialerProxy chains including the sequential-writer branch.
+- [x] T014 Exact user/domain Stats RPC bytes with disabled/enabled domain stats,
+  sniff replay, concurrent users and VLESS Mux; unchanged generic loopback boundary.
+- [ ] T015 Race/format/vet/full local regressions; local commit of owned changes,
+  dual-platform candidate build without changing approved production artifacts.
+- [ ] T016 All three Akile native isolated functional/accounting cases, then
+  the gate-plan-selected A/B rotations with installed-service/hash fences.
+- [ ] T017 Record actual failures, results, cleanup and limitations; production
+  WDA configuration cutover remains separate, TODO-065 not prematurely closed.
+
+Local evidence2026-11-24: the new Freedom matrix and dispatcher regressions pass
+three race rounds, including direct/ordinary-loopback/pre-resolving-loopback
+counter controls. Formatting and vet pass. The full suite ran3830 passing tests
+and76 conditional skips, but is not green: TestHy2LossRecoveryMaxAckDelay failed
+its20ms wall-clock difference assertion. A fixed30-run diagnostic also failed
+on unchanged b71f8c0 (1/30) and the candidate (5/30); this patch does not modify
+Hy2/QUIC code or that test. Keep the failure visible, not waived by new-feature
+passes. Candidate build and Akile results remain pending below.
