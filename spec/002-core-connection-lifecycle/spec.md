@@ -88,3 +88,29 @@ AnyTLS's admission/retirement/chain matrix remains a consumer test in spec008.
 Final execution evidence is recorded in spec001's history-split report.
 
 [技术计划](plan.md) · [任务](tasks.md) · [检查清单](checklists/requirements.md)
+
+## FR-003 — Canceled VLESS Dial Retirement (2026-11-26)
+
+- A VLESS request whose owning context is canceled stops failed dial retries and
+  their pending backoff. It does not start a fresh attempt after cancellation.
+- Preserve the existing five attempts, delay arithmetic and exhausted-retry
+  error for a request which remains live. A successful dial still reaches its
+  caller, which owns the connection and installs its ordinary deferred Close.
+- The additive context-aware retry factory leaves the existing `Strategy`
+  interface, `Timed`, and non-context-aware callers compatible. This increment
+  changes only VLESS's ordinary failed-dial retry call site, not other protocols,
+  preconnections, redirect `WithoutCancel`, admission or worker join ordering.
+- Closing Core still cancels and joins accepted TCP/UDS callbacks. Do not remove
+  waits, abandon callbacks or extend the deployment stop budget to hide work
+  that is still running.
+
+Reproduction, red/green tests and release boundaries:
+[VLESS dial cancellation](vless-dial-cancellation-20261126.md).
+
+## Control Plane
+
+2026-11-26 FR-003 is internal cancellation propagation, not a new policy, health
+state, counter, configuration field or RPC. Existing `HandlerService` connection
+views remain authoritative and their objects retire through the same ownership
+path. No new Sidecar `/xray-debug` field or Portal presentation is needed for
+this fix; consumer changes are a dated non-goal, not reconstructed file state.

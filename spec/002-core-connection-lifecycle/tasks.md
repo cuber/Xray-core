@@ -1,5 +1,13 @@
 # 连接生命周期任务
 
+## 2026-11-26 VLESS canceled dial
+
+- [x] Reproduce two-second canceled retry in virtual time and real TCP/UDS Core shutdown.
+- [x] Add opt-in context-aware backoff; preserve legacy timing and resource ownership.
+- [x] Keep accepted callback joins, redirect ownership and all deployment timeouts.
+- [ ] Complete targeted race, whole-tree, format/vet, committed dual-platform build and isolated Akile gates.
+- [ ] Record verified candidate identity and remaining deployment boundaries.
+
 ## 2026-10-15 Hy2 loopback source increment
 
 - [x] Reproduce real auth timeout and capture wildcard/specific-address same-port
