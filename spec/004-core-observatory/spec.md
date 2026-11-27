@@ -25,7 +25,7 @@ Then 分别记录历史一致性、当前实际运行时变化和验证边界，
   ob 参数仅属于 URL，Core 不解释其 egress 含义。
 - keepAlive 缺省 false；true 允许同一 transport 复用，不保证服务端保活或跨轮复用。
 - 主探测 HTTP 成功必须是 204，不追随重定向；200、302、503、超时有真实 HTTP 负向测试。
-- 空样本不健康，初始成功即健康，失败立即不健康；恢复需 min(3,容量) 次连续成功。
+- 空样本不健康，初始成功即健康，默认失败立即不健康（可选失败门槛见 FR-005）；恢复需 min(3,容量) 次连续成功。
   恢复中失败重置计数；过期缓存不沿用健康，长空档后重新恢复。
 - WalkResults 锁内取快照、锁外回调；阻塞或重入回调不阻塞结果写入，快照修改不污染内部。
 - Start/Stop 串行化；Stop 取消并等待本次调度的在途请求、延迟采样及受管理 worker。
@@ -53,7 +53,50 @@ V-010 至 V-014 的核心 harness 已实现并在四包完整 race 及新增测�
 - 全仓测试及 Darwin/Linux 发布构建不在本轮通过声明内；父进程统一隔离 clone 构建，
   本 worker 不再尝试 wrapper。已有 worktree wrapper 拒绝记录保留在证据中。
 
-## 导航
+## FR-005 - Consecutive Failure Admission (2026-11-28)
+
+Optional `pingConfig.failureThreshold` applies independently to legacy and
+grouped probes. Omission preserves immediate withdrawal (1); explicit JSON
+values accept1..1000 and must not exceed the effective sampling capacity
+(default10). Protobuf zero means omitted for wire compatibility; negative,
+over-limit and over-capacity values fail validation for protobuf callers too.
+
+Only a previously verified healthy result may tolerate fewer than N consecutive
+failed logical probes. Keep every failed sample in the RTT ring and failure
+statistics; never synthesize204, count a failed RTT as zero or refresh proof by
+retry. One retry sequence publishes one result. A success breaks a tolerated
+failure streak without entering recovery. Failure N enters the existing recovery
+state; recovery still needs min(3,capacity) consecutive successes. An intervening
+failure resets recovery. Initial failure and stale gaps remain fail closed;
+absence/expiry of successful samples cannot produce a healthy zero RTT.
+
+This changes only admission state in the existing result lock. It does not add
+locks, probe requests, retry budgets, scheduler workers, transport changes or
+balancer-specific policies. Default forced-down, track and relay-refusal handling
+continues to apply after measurement. Rollout/configuration belongs to the
+operations repository. The user subsequently authorized local commits, paired
+release builds and the limited rollout on2026-11-28; its exact private scope,
+stability gates and activation receipts remain in the operations repository.
+
+### Control Plane
+
+Append `HealthPingConfig.failure_threshold` field12 and optional
+`HealthPingMeasurementResult.failure_policy` field7. The latter contains the
+loaded effective threshold, consecutive failed logical samples and `pending`
+(measured alive while a tolerated failure streak is nonzero). These are runtime
+values from the result, not a JSON file reconstruction. Existing
+ObservatoryService `GetOutboundStatus` and `GetTrack` carry them read-only;
+selection views/tracked copies retain the same measurement. Force-down remains
+an independent selection override, not a fabricated probe failure.
+
+Sidecar projects the returned message as
+`/xray-debug.observatory[].failure_policy` with `threshold`,
+`consecutive_failures`, `pending`; an absent message on an older Core is null /
+unavailable, never guessed from source configuration. No new API service is
+required. A dedicated Portal visual treatment is a dated non-goal (2026-11-28);
+existing alive/failure counters remain usable and additive fields are ignored.
+CP-7 uses a started Core, controlled real HTTP503/204 responses and real gRPC,
+checking both omitted/default1 and explicit3 with tracked policy visibility.
 
 ## Probe connection ownership (extracted from 2074c223)
 

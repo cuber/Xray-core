@@ -165,6 +165,7 @@ type HealthCheckSettings struct {
 	HTTP2                bool                `json:"http2"`
 	Retry                *probeRetrySettings `json:"retry,omitempty"`
 	ProbeOutboundTag     string              `json:"probeOutboundTag,omitempty"`
+	FailureThreshold     *int                `json:"failureThreshold,omitempty"`
 	DestinationsByPrefix map[string]string   `json:"destinationsByPrefix,omitempty"`
 }
 
@@ -175,6 +176,17 @@ type probeRetrySettings struct {
 }
 
 func (h HealthCheckSettings) Build() (proto.Message, error) {
+	var failureThreshold int32
+	if h.FailureThreshold != nil {
+		value := *h.FailureThreshold
+		if value < 1 || value > 1000 {
+			return nil, errors.New("pingConfig.failureThreshold must be between 1 and 1000")
+		}
+		failureThreshold = int32(value)
+	}
+	if err := burst.ValidateFailureThreshold(failureThreshold, int32(h.SamplingCount)); err != nil {
+		return nil, err
+	}
 	var retryConfig *burst.ProbeRetryConfig
 	if h.Retry != nil {
 		policy, err := (retry.ProbePolicy{
@@ -207,6 +219,7 @@ func (h HealthCheckSettings) Build() (proto.Message, error) {
 		Http2:                h.HTTP2,
 		Retry:                retryConfig,
 		ProbeOutboundTag:     strings.TrimSpace(h.ProbeOutboundTag),
+		FailureThreshold:     failureThreshold,
 		DestinationsByPrefix: h.DestinationsByPrefix,
 	}, nil
 }

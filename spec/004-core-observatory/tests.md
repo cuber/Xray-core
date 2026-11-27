@@ -1,5 +1,32 @@
 # Observatory 验证矩阵
 
+## V-018 - Failure Threshold (2026-11-28)
+
+- `failure_threshold_test.go`: default1/explicit3, truthful fail counts and RTT,
+  reset after success, unchanged three-success recovery, failed cold start,
+  cache expiry/stale gap, cleanup and protobuf bounds/capacity.
+- `infra/conf/observatory_failure_threshold_test.go`: legacy/grouped JSON round
+  trips, explicit zero/negative/oversized/over-capacity rejection.
+- `command/failure_threshold_contract_test.go`: started Core + real HTTP and
+  gRPC; default1 immediately withdraws, explicit3 reports pending at1/2 and DOWN
+  at3; `GetTrack` also reports the actual loaded policy. Cold-start's first
+  unrecorded handshake and stop-on-first-failure remain unchanged.
+- Run `go test -race ./app/observatory/... ./app/router/... ./infra/conf
+  -count=1 -timeout=5m`; these six packages passed on2026-11-28. This includes
+  existing transport/retry/cancel/track/force-down and balancer regressions.
+- Run `bash .github/check-gofmt.sh` and `go vet` on the affected packages.
+  `xrayctl build core` was attempted but correctly refused the uncommitted
+  working tree (including unrelated draft edits). No released binaries, consumer
+  pin, approved build directory or node was changed. Source test compilation is
+  not a successful dual-platform release or remote stability result.
+
+Final source run on2026-11-28 passed all six packages (323 top-level tests,
+no failures/skips), including the new real retry-count test. The new
+threshold/HTTP-gRPC/config tests also passed five repeated race runs. Format,
+affected-package vet and whitespace checks passed. Private operations evidence
+is retained by xray-config; it is not published as a binary or secret-bearing
+fixture in this public repository.
+
 ## Ownership split (2026-10-14)
 
 The shared `TestContractProbeConnectionOwnsDispatchContext` and implementation

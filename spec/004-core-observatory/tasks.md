@@ -48,3 +48,16 @@ HTTP/2 增量验证记录见 [验收证据](http2-acceptance.md)，明确全库�
 - [x] T021 [FR-004] Complete full tests/format, local commit and dual-platform build.
 - [x] T022 [FR-004] Verify real Core/Sidecar UDS fixture through xray-config;
   production rollout and node-specific evidence remain owned there.
+
+## Failure Threshold Increment (2026-11-28)
+
+- [x] T023 [FR-005] Independent loaded config/protobuf policy, existing-lock
+  failure streak, truthful failure stats and unchanged default/recovery/stale rules.
+- [x] T024 [CP-7] Real started Core HTTP/gRPC contract with default1/explicit3,
+  track visibility, JSON/proto bounds and real retry-attempt counting.
+- [x] T025 Targeted repeated race, affected Observatory/Router/conf race,
+  format/vet and Sidecar runtime projection; config owns the local RFC/PLA inputs.
+- [ ] T026 Release follow-up (not authorized in this implementation): clean
+  source commit, consumer pin update, approved Darwin/Linux wrapper build and
+  existing stability gate. Dirty-tree wrapper refusal is recorded in tests.md;
+  no binary, push or production activation is claimed.

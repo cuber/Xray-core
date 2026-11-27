@@ -17,13 +17,14 @@ func TestHealthPingResults(t *testing.T) {
 	}
 	rttFailed := time.Duration(math.MaxInt64)
 	expected := &burst.HealthPingStats{
-		Alive:     true,
-		All:       4,
-		Fail:      0,
-		Deviation: 40,
-		Average:   100,
-		Max:       140,
-		Min:       60,
+		FailureThreshold: 1,
+		Alive:            true,
+		All:              4,
+		Fail:             0,
+		Deviation:        40,
+		Average:          100,
+		Max:              140,
+		Min:              60,
 	}
 	actual := hr.Get()
 	if !reflect.DeepEqual(expected, actual) {
@@ -33,6 +34,7 @@ func TestHealthPingResults(t *testing.T) {
 	hr.Put(rttFailed)
 	expected.Alive = false
 	expected.Fail = 2
+	expected.ConsecutiveFailures = 2
 	actual = hr.Get()
 	if !reflect.DeepEqual(expected, actual) {
 		t.Errorf("failed half-failures test, expected: %v, actual: %v", expected, actual)
@@ -40,12 +42,14 @@ func TestHealthPingResults(t *testing.T) {
 	hr.Put(rttFailed)
 	hr.Put(rttFailed)
 	expected = &burst.HealthPingStats{
-		All:       4,
-		Fail:      4,
-		Deviation: 0,
-		Average:   0,
-		Max:       0,
-		Min:       0,
+		FailureThreshold:    1,
+		ConsecutiveFailures: 4,
+		All:                 4,
+		Fail:                4,
+		Deviation:           0,
+		Average:             0,
+		Max:                 0,
+		Min:                 0,
 	}
 	actual = hr.Get()
 	if !reflect.DeepEqual(expected, actual) {
@@ -65,12 +69,13 @@ func TestHealthPingResultsIgnoreOutdated(t *testing.T) {
 	}
 	hr.Get()
 	expected := &burst.HealthPingStats{
-		All:       2,
-		Fail:      0,
-		Deviation: 40,
-		Average:   100,
-		Max:       140,
-		Min:       60,
+		FailureThreshold: 1,
+		All:              2,
+		Fail:             0,
+		Deviation:        40,
+		Average:          100,
+		Max:              140,
+		Min:              60,
 	}
 	actual := hr.Get()
 	if !reflect.DeepEqual(expected, actual) {
@@ -79,12 +84,13 @@ func TestHealthPingResultsIgnoreOutdated(t *testing.T) {
 	// wait for all outdated
 	time.Sleep(time.Duration(10) * time.Millisecond)
 	expected = &burst.HealthPingStats{
-		All:       0,
-		Fail:      0,
-		Deviation: 0,
-		Average:   0,
-		Max:       0,
-		Min:       0,
+		FailureThreshold: 1,
+		All:              0,
+		Fail:             0,
+		Deviation:        0,
+		Average:          0,
+		Max:              0,
+		Min:              0,
 	}
 	actual = hr.Get()
 	if !reflect.DeepEqual(expected, actual) {
@@ -93,8 +99,9 @@ func TestHealthPingResultsIgnoreOutdated(t *testing.T) {
 
 	hr.Put(time.Duration(60))
 	expected = &burst.HealthPingStats{
-		All:  1,
-		Fail: 0,
+		FailureThreshold: 1,
+		All:              1,
+		Fail:             0,
 		// 1 sample, std=0.5rtt
 		Deviation: 30,
 		Average:   60,
@@ -109,13 +116,14 @@ func TestHealthPingResultsIgnoreOutdated(t *testing.T) {
 	hr.Put(time.Duration(60))
 	hr.Put(time.Duration(60))
 	expected = &burst.HealthPingStats{
-		Alive:     true,
-		All:       3,
-		Fail:      0,
-		Deviation: 0,
-		Average:   60,
-		Max:       60,
-		Min:       60,
+		FailureThreshold: 1,
+		Alive:            true,
+		All:              3,
+		Fail:             0,
+		Deviation:        0,
+		Average:          60,
+		Max:              60,
+		Min:              60,
 	}
 	actual = hr.Get()
 	if !reflect.DeepEqual(expected, actual) {

@@ -163,6 +163,11 @@ func (o *Observer) probeResult() []*observatory.OutboundStatus {
 				Average:   int64(stats.Average),
 				Max:       int64(stats.Max),
 				Min:       int64(stats.Min),
+				FailurePolicy: &observatory.ProbeFailurePolicy{
+					Threshold:           int32(stats.FailureThreshold),
+					ConsecutiveFailures: int32(stats.ConsecutiveFailures),
+					Pending:             stats.Alive && stats.ConsecutiveFailures > 0,
+				},
 			},
 		}
 		result = append(result, &status)

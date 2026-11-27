@@ -7,13 +7,15 @@ import (
 
 // HealthPingStats is the statistics of HealthPingRTTS
 type HealthPingStats struct {
-	Alive     bool
-	All       int
-	Fail      int
-	Deviation time.Duration
-	Average   time.Duration
-	Max       time.Duration
-	Min       time.Duration
+	Alive               bool
+	All                 int
+	Fail                int
+	Deviation           time.Duration
+	Average             time.Duration
+	Max                 time.Duration
+	Min                 time.Duration
+	FailureThreshold    int
+	ConsecutiveFailures int
 }
 
 type healthPingState uint8
@@ -32,6 +34,8 @@ type HealthPingRTTS struct {
 	rtts                  []*pingRTT
 	state                 healthPingState
 	successesSinceFailure int
+	failureThreshold      int
+	consecutiveFailures   int
 
 	lastUpdateAt time.Time
 	stats        *HealthPingStats
@@ -47,7 +51,7 @@ func NewHealthPingResult(cap int, validity time.Duration) *HealthPingRTTS {
 	if cap < 1 {
 		cap = 1
 	}
-	return &HealthPingRTTS{cap: cap, validity: validity}
+	return &HealthPingRTTS{cap: cap, validity: validity, failureThreshold: 1}
 }
 
 // Get gets statistics of the HealthPingRTTS
@@ -85,27 +89,34 @@ func (h *HealthPingRTTS) Put(d time.Duration) {
 		if latest.value == rttUntested || now.Sub(latest.time) > h.validity {
 			h.state = healthPingRecovering
 			h.successesSinceFailure = 0
+			h.consecutiveFailures = 0
 		}
 	}
 	h.idx = h.calcIndex(1)
 	h.rtts[h.idx].time = now
 	h.rtts[h.idx].value = d
 
-	// Warmup accepts its first success. A failure or stale gap switches to
-	// fail-fast recovery, which requires a short consecutive success streak.
+	// Failures never become successful RTTs. Only a verified healthy state may
+	// tolerate a short failure streak; warmup and stale gaps stay fail closed.
 	switch {
 	case d == rttUntested:
 		return
 	case d == rttFailed:
-		h.state = healthPingRecovering
+		h.consecutiveFailures++
+		if h.state != healthPingHealthy || h.consecutiveFailures >= h.failureThreshold {
+			h.state = healthPingRecovering
+		}
 		h.successesSinceFailure = 0
-	case h.state == healthPingWarming:
-		h.state = healthPingHealthy
-	case h.state == healthPingRecovering:
-		h.successesSinceFailure++
-		if h.successesSinceFailure >= h.recoveryThreshold() {
+	default:
+		h.consecutiveFailures = 0
+		if h.state == healthPingWarming {
 			h.state = healthPingHealthy
-			h.successesSinceFailure = 0
+		} else if h.state == healthPingRecovering {
+			h.successesSinceFailure++
+			if h.successesSinceFailure >= h.recoveryThreshold() {
+				h.state = healthPingHealthy
+				h.successesSinceFailure = 0
+			}
 		}
 	}
 }
@@ -127,7 +138,7 @@ func (h *HealthPingRTTS) calcIndex(step int) int {
 }
 
 func (h *HealthPingRTTS) getStatistics() *HealthPingStats {
-	stats := &HealthPingStats{}
+	stats := &HealthPingStats{FailureThreshold: h.failureThreshold, ConsecutiveFailures: h.consecutiveFailures}
 	if h.rtts != nil && h.idx >= 0 {
 		latest := h.rtts[h.idx]
 		if latest.value != rttUntested && time.Since(latest.time) <= h.validity {
@@ -160,6 +171,7 @@ func (h *HealthPingRTTS) getStatistics() *HealthPingStats {
 	}
 	stats.All = cnt + stats.Fail
 	if cnt == 0 {
+		stats.Alive = false
 		stats.Min = 0
 		return stats
 	}

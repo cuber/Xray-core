@@ -145,6 +145,9 @@ func ValidatePingGroups(groups []*HealthPingGroup) error {
 	}
 	var all []sel
 	for i, g := range groups {
+		if err := ValidateFailureThreshold(g.GetPingConfig().GetFailureThreshold(), g.GetPingConfig().GetSamplingCount()); err != nil {
+			return fmt.Errorf("burstObservatory.pingGroups[%d]: %w", i, err)
+		}
 		if cfg := g.GetPingConfig().GetRetry(); cfg != nil {
 			_, err := (retry.ProbePolicy{MaxRetries: int(cfg.MaxRetries), InitialBackoff: time.Duration(cfg.InitialBackoff), MaxBackoff: time.Duration(cfg.MaxBackoff)}).Normalize()
 			if err != nil {
@@ -198,6 +201,17 @@ func ValidatePingGroups(groups []*HealthPingGroup) error {
 				short.value, long.value,
 			)
 		}
+	}
+	return nil
+}
+
+// ValidateFailureThreshold also protects protobuf callers, not just JSON input.
+func ValidateFailureThreshold(threshold, sampling int32) error {
+	if sampling <= 0 {
+		sampling = 10
+	}
+	if threshold < 0 || threshold > 1000 || threshold > sampling {
+		return fmt.Errorf("pingConfig.failureThreshold must be 1..1000 (zero defaults to 1) and must not exceed sampling (%d)", sampling)
 	}
 	return nil
 }

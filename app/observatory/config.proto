@@ -17,6 +17,14 @@ message HealthPingMeasurementResult {
   int64 average = 4;
   int64 max = 5;
   int64 min = 6;
+  // Absent on older instances. The policy and counter belong to the actual probe.
+  ProbeFailurePolicy failure_policy = 7;
+}
+
+message ProbeFailurePolicy {
+  int32 threshold = 1;
+  int32 consecutive_failures = 2;
+  bool pending = 3;
 }
 
 message OutboundStatus{

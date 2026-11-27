@@ -25,6 +25,7 @@ type HealthPingSettings struct {
 	HTTP2            bool              `json:"http2"`
 	Retry            retry.ProbePolicy `json:"retry"`
 	ProbeOutboundTag string            `json:"probeOutboundTag,omitempty"`
+	FailureThreshold int               `json:"failureThreshold"`
 	// DestinationsByPrefix overrides the probe URL for outbound tags matching
 	// the given prefix. Longest matching prefix wins; empty map means all tags
 	// use Destination.
@@ -99,6 +100,7 @@ func NewHealthPing(ctx context.Context, dispatcher routing.Dispatcher, config *H
 			HTTP2:                config.Http2,
 			Retry:                retryPolicy,
 			ProbeOutboundTag:     strings.TrimSpace(config.ProbeOutboundTag),
+			FailureThreshold:     int(config.FailureThreshold),
 			DestinationsByPrefix: destByPrefix,
 		}
 	}
@@ -116,6 +118,9 @@ func NewHealthPing(ctx context.Context, dispatcher routing.Dispatcher, config *H
 	}
 	if settings.SamplingCount <= 0 {
 		settings.SamplingCount = 10
+	}
+	if settings.FailureThreshold <= 0 {
+		settings.FailureThreshold = 1
 	}
 	if settings.Timeout <= 0 {
 		// results are saved after all health pings finish,
@@ -465,6 +470,7 @@ func (h *HealthPing) putResultLocked(tag string, rtt time.Duration) {
 		// on the right
 		validity := h.Settings.Interval * time.Duration(h.Settings.SamplingCount) * 2
 		r = NewHealthPingResult(h.Settings.SamplingCount, validity)
+		r.failureThreshold = max(1, h.Settings.FailureThreshold)
 		h.Results[tag] = r
 	}
 	r.Put(rtt)

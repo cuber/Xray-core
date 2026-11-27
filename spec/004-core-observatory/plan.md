@@ -1,5 +1,20 @@
 # Observatory 实施计划
 
+## Failure Threshold Increment (2026-11-28)
+
+1. Append config field12 and optional measurement-policy message; validate JSON
+   and protobuf inputs, preserving omitted/default1 behavior and sampling bounds.
+2. Keep a failure streak inside each existing result, under its existing lock.
+   Failed requests stay failed samples; tolerate only verified/fresh health,
+   reset on success, and preserve startup/recovery/stale semantics.
+3. Export actual runtime policy/counter through the existing observation RPCs;
+   project in Sidecar, treating absent older messages as unavailable.
+4. Run config/state/cache/retry/track/forcedown regressions, real HTTP + gRPC
+   contracts, race, vet and formatting. Run the dual-platform wrapper only with
+   committed source; a dirty-tree refusal is not a successful release build.
+5. No deployment/push is included. A later release must commit the intended
+   source, update consumer pins and pass the existing stability/activation gates.
+
 ## 阶段与结果
 
 1. 历史重建：按 FR-005 分类、核对依赖与累计 tree；历史结果见
