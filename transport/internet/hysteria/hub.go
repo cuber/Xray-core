@@ -79,6 +79,12 @@ func (h *httpHandler) AuthHTTP(w http.ResponseWriter, r *http.Request) bool {
 			h.user = user
 			if user != nil {
 				h.quicStats.SetUser(quicrecovery.Conn(h.conn), user.Email)
+				if current := h.validator.GetByEmail(user.Email); current == nil || current.Email != user.Email {
+					h.auth = false
+					h.user = nil
+					_ = h.conn.CloseWithError(closeErrCodeOK, "authenticated identity was revoked")
+					return true
+				}
 				h.negotiateRelays(user, r.Header.Get(HeaderRelay))
 			}
 
@@ -187,7 +193,10 @@ func (h *httpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *httpHandler) StreamDispatcher(ft http3.FrameType, stream *quic.Stream, err error) (bool, error) {
-	if err != nil || !h.auth {
+	h.Lock()
+	authenticated, user := h.auth, h.user
+	h.Unlock()
+	if err != nil || !authenticated {
 		return false, nil
 	}
 
@@ -202,7 +211,7 @@ func (h *httpHandler) StreamDispatcher(ft http3.FrameType, stream *quic.Stream, 
 			local:  h.conn.LocalAddr(),
 			remote: h.conn.RemoteAddr(),
 
-			user:      h.user,
+			user:      user,
 			noPadding: h.config.GetDisablePadding(), // the inbound's setting (spec025 R3)
 		})
 		return true, nil

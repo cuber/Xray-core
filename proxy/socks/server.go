@@ -15,6 +15,7 @@ import (
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
 	udp_proto "github.com/xtls/xray-core/common/protocol/udp"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/policy"
@@ -36,6 +37,11 @@ type Server struct {
 
 // NewServer creates a new Server object.
 func NewServer(ctx context.Context, config *ServerConfig) (*Server, error) {
+	for name := range config.Accounts {
+		if err := userroute.Validate(name); err != nil {
+			return nil, errors.New("invalid SOCKS account identity").Base(err)
+		}
+	}
 	v := core.MustFromContext(ctx)
 	s := &Server{
 		config:        config,
@@ -48,7 +54,11 @@ func NewServer(ctx context.Context, config *ServerConfig) (*Server, error) {
 	if config.AuthType == AuthType_PASSWORD {
 		httpConfig.Accounts = config.Accounts
 	}
-	s.httpServer, _ = http.NewServer(ctx, httpConfig)
+	var err error
+	s.httpServer, err = http.NewServer(ctx, httpConfig)
+	if err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 

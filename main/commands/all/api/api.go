@@ -37,5 +37,6 @@ var CmdAPI = &base.Command{
 		cmdQuicStats,
 		cmdConns,
 		cmdConnClose,
+		cmdUserMatcher,
 	},
 }

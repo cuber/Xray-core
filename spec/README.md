@@ -45,6 +45,7 @@ reference sibling repositories as integration evidence, not implementation input
 | [025](025-hy2-padding/spec.md) | Hy2 padding switch: opt-in `hysteriaSettings.disablePadding`; each end stops padding only what it sends (client: the authentication request and TCP request headers; server: the authentication response and TCP response headers); unnegotiated and wire-compatible, since receivers already accept zero; relay outbounds follow their session owner; `GetQuicStats` `effective.padding`; never a fleet default, and only inside a WireGuard tunnel (xray-config checks) (approved 2026-11-08; Core side implemented 2026-11-09, consumers and gate pending) |
 | [026](026-connection-control/spec.md) | Connection control: the stream worker binds each connection to its user (Hy2 at accept, other protocols at the first dispatch through a per-connection dispatcher) and marks Mux.Cool and sing-mux carriers; `HandlerService.GetConnections` reports live TCP, carriers, Hy2 QUIC connections, streams and UDP sessions and SS-2022 UDP sessions per inbound and per user; `CloseConnections` closes chosen users' objects (a relayed Hy2 user only its streams), bounded and idempotent; `xray api conns` and `connclose` (approved 2026-11-10; Core side implemented 2026-11-10, gate and consumers pending) |
 | [027](027-threshold-least-ping/spec.md) | thresholdLeastPing: a new balancer strategy (`maxRTT` required, optional `recoverRTT` hysteresis) that prefers candidates under the limit, then its fallback if that is under the limit, then the fastest usable option, else an explicit blackhole or drop, never the default outbound; decisions computed when observations change and bubbled to dependent balancers, picks read the published pass; every choosable outbound must be observed; runtime policy and decisions in `RoutingService` (approved 2026-11-14, rewritten 2026-11-15; implementation not started) |
+| [028](028-user-route-attributes/spec.md) | Structured user route attributes: canonical identity admission, `landing:`/`attr:` AND/OR groups, bounded matching, runtime revocation/compensation contract, per-user closing observation and additive runtime capability; promoted from draft008, Implementing 2026-12-01; [local evidence and remaining gates](028-user-route-attributes/implementation.md), revocation capability held at 0; consumers/production activation separate |
 
 The 2026-10-17 mainline review keeps feature boundaries stable rather than
 splitting AnyTLS inbound/outbound or merging traffic listeners003 with direct
@@ -79,25 +80,23 @@ last in the original 001-008 reconstruction. Later features allocate new IDs.
 On 2026-09-27 the user authorized repository-local renumbering: old global
 005/006/007/008/009/010/011/012 map to local 001/002/003/004/005/006/007/008.
 Historical hashes, requirement IDs, test names and evidence filenames remain
-provenance, not allocations in the new sequence. Next spec: 028; next draft: 009.
+provenance, not allocations in the new sequence. Next spec: 029; next draft: 009.
 The optional [route-scoped PROXY override](../draft/006-route-proxy-protocol/spec.md)
 is Core draft006 (2026-11-23), deferred without implementation or deployment authority.
 The optional [egress-aware OB/track metadata](../draft/007-egress-aware-observatory/spec.md)
 is Core draft007 (2026-11-24), deferred with a verification plan and Sidecar
 draft005 companion. Current operation keeps independent business OB and leaves
 Core unchanged; the draft is not an implementation backlog item.
-The optional [structured user route attributes](../draft/008-user-route-attributes/spec.md)
-are Core draft008 (2026-11-26, audit-revised 2026-12-01): generic attributes with
-bare-token byte ordering, `landing:`/`attr:` AND groups, an explicit identity
-discriminator, strict admission across all account constructors, bounded `uint16`-span
-attribute matching, UA-6 runtime connection revocation (including handshake-bind race,
-UDS workers and Mux.Cool `XUDP`), pre-Stats defensive checks and runtime capability plans.
-Private entry policy/explicit forwarding is owned by xray-config draft012;
-port consolidation is separately deferred in Config draft013 and does not block it.
-This is documentation only, not an implementation or deployment authorization.
-Its [2026-12-01 promotion review](../draft/008-user-route-attributes/promotion-review-20261201.md)
-requires explicit compensation, bind/close ordering and close-completion contracts
-before moving it to a new numbered spec. Core spec008 remains AnyTLS.
+[Structured user route attributes](028-user-route-attributes/spec.md) were promoted
+from Core draft008 to spec028 on 2026-12-01 (operator: "很好，转正吧"). Draft008
+remains reserved. The authoritative documents were moved once, including their
+[promotion review](028-user-route-attributes/promotion-review-20261201.md),
+[contracts](028-user-route-attributes/contracts.md), plan, tasks and checklist.
+Spec028 is Approved; runtime implementation and consumer adoption have not started.
+Private entry policy/explicit forwarding remains in xray-config draft012, and port
+consolidation stays separately deferred in Config draft013. Promotion changes no
+runtime source, binary, config or service and grants no deployment/push authority.
+Core spec008 remains AnyTLS.
 The [thresholdLeastPing contract](027-threshold-least-ping/spec.md) (first written as a leastPing maxRTT setting, renamed and rewritten 2026-11-15) was promoted from draft005 to spec027
 on 2026-11-14 after design clarification and the operator's promotion request. Draft005 remains reserved;
 the authoritative documents were moved, not duplicated. It is not implemented and does not authorize deployment.

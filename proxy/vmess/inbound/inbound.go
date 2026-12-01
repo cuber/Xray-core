@@ -13,6 +13,7 @@ import (
 	"github.com/xtls/xray-core/common/log"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/common/signal"
 	"github.com/xtls/xray-core/common/task"
@@ -57,7 +58,19 @@ func (v *userByEmail) Add(u *protocol.MemoryUser) bool {
 }
 
 func (v *userByEmail) GetOrGenerate(email string) (*protocol.MemoryUser, bool) {
+	user, existing, _ := v.getOrGenerate(email)
+	return user, existing
+}
+
+func (v *userByEmail) getOrGenerate(email string) (*protocol.MemoryUser, bool, error) {
+	if err := userroute.Validate(email); err != nil {
+		return nil, false, err
+	}
+	raw := email
 	email = strings.ToLower(email)
+	if !userroute.IsStructured(raw) {
+		raw = email
+	}
 
 	v.Lock()
 	defer v.Unlock()
@@ -72,12 +85,12 @@ func (v *userByEmail) GetOrGenerate(email string) (*protocol.MemoryUser, bool) {
 		common.Must(err)
 		user = &protocol.MemoryUser{
 			Level:   v.defaultLevel,
-			Email:   email,
+			Email:   raw,
 			Account: account,
 		}
 		v.cache[email] = user
 	}
-	return user, found
+	return user, found, nil
 }
 
 func (v *userByEmail) Get(email string) *protocol.MemoryUser {
@@ -149,7 +162,7 @@ func (*Handler) Network() []net.Network {
 
 func (h *Handler) GetOrGenerateUser(email string) *protocol.MemoryUser {
 	user, existing := h.usersByEmail.GetOrGenerate(email)
-	if !existing {
+	if user != nil && !existing {
 		h.clients.Add(user)
 	}
 	return user

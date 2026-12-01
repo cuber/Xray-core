@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/session"
 )
 
 // MaxQuicConnectionRows bounds the connection rows of one handler's report (spec021 R3).
@@ -105,18 +106,21 @@ type QuicReport struct {
 // QuicStatsSet collects the QUIC connections built from one stream settings value: a handler's
 // connections, whichever of its listeners or dialers made them. Its methods accept a nil set.
 type QuicStatsSet struct {
-	mu      sync.Mutex
-	closed  QuicCounters // the final counters of removed connections
-	total   uint64
-	conns   map[QuicConn]*quicConnEntry
-	session func() QuicSessionReport
+	LifecycleEpoch *session.LifecycleEpoch
+	mu             sync.Mutex
+	closed         QuicCounters // the final counters of removed connections
+	total          uint64
+	conns          map[QuicConn]*quicConnEntry
+	session        func() QuicSessionReport
 }
 
 type quicConnEntry struct {
-	user    string
-	start   time.Time
-	detail  func() QuicConnDetail
-	closing bool // claimed by a CloseConnections call (Core spec026 R3)
+	user          string
+	start         time.Time
+	detail        func() QuicConnDetail
+	closing       bool // claimed by a CloseConnections call (Core spec026 R3)
+	retired       bool
+	closeFinished bool
 }
 
 // QuicCloser is a QuicConn that the control plane can close (Core spec026 R3).
@@ -152,6 +156,8 @@ func (s *QuicStatsSet) Add(c QuicConn) {
 	if s == nil {
 		return
 	}
+	s.LifecycleEpoch.BeginMutation()
+	defer s.LifecycleEpoch.EndMutation()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.conns == nil {
@@ -169,6 +175,8 @@ func (s *QuicStatsSet) SetUser(c QuicConn, user string) {
 	if s == nil {
 		return
 	}
+	s.LifecycleEpoch.BeginMutation()
+	defer s.LifecycleEpoch.EndMutation()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if e, ok := s.conns[c]; ok {
@@ -182,13 +190,50 @@ func (s *QuicStatsSet) Remove(c QuicConn) {
 		return
 	}
 	stats := c.QuicStats()
+	s.LifecycleEpoch.BeginMutation()
+	defer s.LifecycleEpoch.EndMutation()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.conns[c]; !ok {
+	e, ok := s.conns[c]
+	if !ok || e.retired {
 		return
 	}
-	delete(s.conns, c)
+	e.retired = true
+	if !e.closing || e.closeFinished {
+		delete(s.conns, c)
+	}
 	s.closed.add(stats.Counters)
+}
+
+func (s *QuicStatsSet) CloseFinished(c QuicConn) {
+	if s == nil {
+		return
+	}
+	s.LifecycleEpoch.BeginMutation()
+	defer s.LifecycleEpoch.EndMutation()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e := s.conns[c]; e != nil {
+		e.closeFinished = true
+		if e.retired {
+			delete(s.conns, c)
+		}
+	}
+}
+
+func (s *QuicStatsSet) ClosingUsers() map[string]uint64 {
+	users := make(map[string]uint64)
+	if s == nil {
+		return users
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range s.conns {
+		if e.closing && e.user != "" {
+			users[e.user]++
+		}
+	}
+	return users
 }
 
 // Census counts the live connections by user, "" for those without one, and those being closed
@@ -210,11 +255,11 @@ func (s *QuicStatsSet) Census() (users map[string]uint64, closing uint64) {
 	}
 	s.mu.Unlock()
 	for _, c := range conns {
-		if c.conn.Done() {
-			continue
-		}
 		if c.closing {
 			closing++
+			continue
+		}
+		if c.conn.Done() {
 			continue
 		}
 		users[c.user]++
@@ -228,6 +273,8 @@ func (s *QuicStatsSet) Claim(match func(user string) bool) []QuicConn {
 	if s == nil {
 		return nil
 	}
+	s.LifecycleEpoch.BeginMutation()
+	defer s.LifecycleEpoch.EndMutation()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var claimed []QuicConn
@@ -258,6 +305,9 @@ func (s *QuicStatsSet) Report(rows bool) QuicReport {
 	session := s.session
 	conns := make([]live, 0, len(s.conns))
 	for c, e := range s.conns {
+		if e.retired {
+			continue
+		}
 		conns = append(conns, live{conn: c, quicConnEntry: *e})
 	}
 	s.mu.Unlock()

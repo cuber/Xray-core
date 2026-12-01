@@ -39,11 +39,50 @@ func (s *ServerUDPSession) WriteToClient(b []byte) error {
 
 func (s *ServerUDPSession) Close() { s.shut() }
 
+func (s *ServerUDPSession) lifecycleEpoch() *session.LifecycleEpoch {
+	if s.manager != nil {
+		return s.manager.epoch
+	}
+	return nil
+}
+
+func (s *ServerUDPSession) retireLocked() {
+	if s.closed && s.closeFinished && s.initializing == nil && !s.responseRunning && s.children == 0 && s.manager != nil {
+		s.manager.sessions.CompareAndDelete(s.SessionID, s)
+	}
+}
+
+func (s *ServerUDPSession) BeginDispatch() bool {
+	epoch := s.lifecycleEpoch()
+	epoch.BeginMutation()
+	defer epoch.EndMutation()
+	s.Lock()
+	defer s.Unlock()
+	if s.closed {
+		return false
+	}
+	s.children++
+	return true
+}
+
+func (s *ServerUDPSession) EndDispatch() {
+	epoch := s.lifecycleEpoch()
+	epoch.BeginMutation()
+	defer epoch.EndMutation()
+	s.Lock()
+	s.children--
+	s.retireLocked()
+	s.Unlock()
+}
+
 // shut closes the session and says whether this call did.
 func (s *ServerUDPSession) shut() bool {
+	epoch := s.lifecycleEpoch()
+	epoch.BeginMutation()
 	s.Lock()
 	if s.closed {
 		s.Unlock()
+		epoch.EndMutation()
 		return false
 	}
 	s.closed = true
@@ -53,10 +92,8 @@ func (s *ServerUDPSession) shut() bool {
 	}
 	s.currentConn.Store(nil)
 	link := s.link.Swap(nil)
-	if s.manager != nil {
-		s.manager.sessions.CompareAndDelete(s.SessionID, s)
-	}
 	s.Unlock()
+	epoch.EndMutation()
 	if cancel != nil {
 		cancel()
 	}
@@ -67,6 +104,12 @@ func (s *ServerUDPSession) shut() bool {
 		common.Interrupt(link.Reader)
 		common.Interrupt(link.Writer)
 	}
+	epoch.BeginMutation()
+	s.Lock()
+	s.closeFinished = true
+	s.retireLocked()
+	s.Unlock()
+	epoch.EndMutation()
 	return true
 }
 
@@ -99,6 +142,8 @@ func (s *ServerUDPSession) EnsureLink(
 			return s.EnsureLink(ctx, conn, dest, dispatcher, policyManager, responseEncoder)
 		}
 	}
+	epoch := s.lifecycleEpoch()
+	epoch.BeginMutation()
 	s.initializing = make(chan struct{})
 
 	s.currentConn.Store(&udpClientConn{conn})
@@ -109,6 +154,7 @@ func (s *ServerUDPSession) EnsureLink(
 	if inbound != nil && s.User != nil {
 		copyInbound := *inbound
 		copyInbound.User = s.User
+		copyInbound.DispatchLifecycle = s
 		sessCtx = session.ContextWithInbound(sessCtx, &copyInbound)
 	}
 	var email string
@@ -127,12 +173,13 @@ func (s *ServerUDPSession) EnsureLink(
 	// Dispatch may block on routing/dialing. Close must be able to cancel it
 	// without waiting for the session mutex, and a late link must not revive it.
 	s.Unlock()
+	epoch.EndMutation()
 	link, err := dispatcher.Dispatch(sessCtx, dest)
+	epoch.BeginMutation()
 	s.Lock()
-	defer s.Unlock()
-	close(s.initializing)
-	s.initializing = nil
 	if err != nil || s.closed {
+		s.Unlock()
+		epoch.EndMutation()
 		cancel()
 		if link != nil {
 			common.Interrupt(link.Reader)
@@ -141,8 +188,19 @@ func (s *ServerUDPSession) EnsureLink(
 		if err == nil {
 			err = ErrInvalidRequest
 		}
+		epoch.BeginMutation()
+		s.Lock()
+		close(s.initializing)
+		s.initializing = nil
+		s.retireLocked()
+		s.Unlock()
+		epoch.EndMutation()
 		return nil, err
 	}
+	defer epoch.EndMutation()
+	defer s.Unlock()
+	close(s.initializing)
+	s.initializing = nil
 
 	sessionPolicy := policyManager.ForLevel(level)
 	// The timer can fire synchronously for a zero idle policy; do not reenter s.Lock.
@@ -150,8 +208,18 @@ func (s *ServerUDPSession) EnsureLink(
 	s.link.Store(link)
 
 	s.done = make(chan struct{})
+	s.responseRunning = true
+	done := s.done
 	go func() {
-		defer close(s.done)
+		defer func() {
+			close(done)
+			epoch.BeginMutation()
+			s.Lock()
+			s.responseRunning = false
+			s.retireLocked()
+			s.Unlock()
+			epoch.EndMutation()
+		}()
 		handleUDPResponse(s, link, dest, responseEncoder)
 	}()
 	return link, nil

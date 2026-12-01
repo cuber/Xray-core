@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package xray.common.protocol;
+option go_package = "github.com/xtls/xray-core/common/protocol";
+option csharp_namespace = "Xray.Common.Protocol";
+option java_package = "com.xray.common.protocol";
+option java_multiple_files = true;
+
+message UserRouteAttribute {
+  string key = 1;
+  repeated string values = 2;
+}
+
+enum UserRouteIdentityStatus {
+  UNSPECIFIED = 0;
+  PLAIN = 1;
+  VALID = 2;
+  NONCANONICAL = 3;
+  INVALID_SYNTAX = 4;
+  LIMIT_EXCEEDED = 5;
+}
+
+message UserRouteIdentity {
+  string principal = 1;
+  string landing = 2;
+  repeated UserRouteAttribute attributes = 3;
+  UserRouteIdentityStatus status = 4;
+}

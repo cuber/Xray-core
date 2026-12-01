@@ -70,7 +70,11 @@ func (rr *RoutingRule) BuildCondition() (Condition, error) {
 	}
 
 	if len(rr.UserEmail) > 0 {
-		conds.Add(NewUserMatcher(rr.UserEmail))
+		matcher, err := CompileUserMatcher(rr.UserEmail)
+		if err != nil {
+			return nil, errors.New("invalid user matcher in rule ", rr.RuleTag).Base(err)
+		}
+		conds.Add(matcher)
 	}
 
 	if len(rr.Attributes) > 0 {

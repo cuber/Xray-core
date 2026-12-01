@@ -10,6 +10,7 @@ import (
 
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/errors"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/dns"
@@ -21,7 +22,7 @@ import (
 // Router is an implementation of routing.Router.
 type Router struct {
 	domainStrategy Config_DomainStrategy
-	rules          atomic.Pointer[[]*Rule]
+	rules          publishedRules
 	script         *scriptEngine
 	balancers      atomic.Pointer[map[string]*Balancer]
 	dns            dns.Client
@@ -95,12 +96,29 @@ func (r *Router) Init(ctx context.Context, config *Config, d dns.Client, ohm out
 
 // PickRoute implements routing.Router.
 func (r *Router) PickRoute(ctx routing.Context) (routing.Route, error) {
+	raw := ctx.GetUser()
+	if userroute.IsStructured(raw) {
+		return r.pickStructuredRoute(ctx, raw)
+	}
+	return r.pickRoute(ctx, &userEvaluation{raw: raw}, nil)
+}
+
+// Keep the bounded span array out of the legacy path's stack frame.
+func (r *Router) pickStructuredRoute(ctx routing.Context, raw string) (routing.Route, error) {
+	var view userroute.View
+	if state := view.Parse(raw); state != userroute.Valid {
+		return nil, errors.New("invalid routing user identity: ", state.Err()).Base(routing.ErrRouteDropped)
+	}
+	return r.pickRoute(ctx, &userEvaluation{raw: raw}, &view)
+}
+
+func (r *Router) pickRoute(ctx routing.Context, user *userEvaluation, view *userroute.View) (routing.Route, error) {
 	if r.script != nil {
 		return r.script.pickRoute(ctx)
 	}
 
 	originalCtx := ctx
-	rule, ctx, err := r.pickRouteInternal(ctx)
+	rule, ctx, err := r.pickRouteWithUser(ctx, user, view)
 	if err != nil {
 		return nil, err
 	}
@@ -275,6 +293,10 @@ func (r *Router) ListRule() []routing.Route {
 }
 
 func (r *Router) pickRouteInternal(ctx routing.Context) (*Rule, routing.Context, error) {
+	return r.pickRouteWithUser(ctx, &userEvaluation{raw: ctx.GetUser()}, nil)
+}
+
+func (r *Router) pickRouteWithUser(ctx routing.Context, user *userEvaluation, view *userroute.View) (*Rule, routing.Context, error) {
 	// SkipDNSResolve is set from DNS module.
 	// the DOH remote server maybe a domain name,
 	// this prevents cycle resolving dead loop
@@ -286,10 +308,8 @@ func (r *Router) pickRouteInternal(ctx routing.Context) (*Rule, routing.Context,
 
 	rules := *r.rules.Load()
 
-	for _, rule := range rules {
-		if rule.Apply(ctx) {
-			return rule, ctx, nil
-		}
+	if rule := matchUserRules(rules, ctx, user, view); rule != nil {
+		return rule, ctx, nil
 	}
 
 	if r.domainStrategy != Config_IpIfNonMatch || len(ctx.GetTargetDomain()) == 0 || skipDNSResolve {
@@ -299,13 +319,20 @@ func (r *Router) pickRouteInternal(ctx routing.Context) (*Rule, routing.Context,
 	ctx = routing_dns.ContextWithDNSClient(ctx, r.dns)
 
 	// Try applying rules again if we have IPs.
-	for _, rule := range rules {
-		if rule.Apply(ctx) {
-			return rule, ctx, nil
-		}
+	if rule := matchUserRules(rules, ctx, user, view); rule != nil {
+		return rule, ctx, nil
 	}
 
 	return nil, ctx, common.ErrNoClue
+}
+
+func matchUserRules(rules []*Rule, ctx routing.Context, user *userEvaluation, view *userroute.View) *Rule {
+	for _, rule := range rules {
+		if applyUserView(rule.Condition, ctx, user, view) {
+			return rule
+		}
+	}
+	return nil
 }
 
 // Start implements common.Runnable.

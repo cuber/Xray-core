@@ -11,6 +11,7 @@ import (
 	"github.com/xtls/xray-core/common/log"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/policy"
@@ -35,6 +36,9 @@ type Inbound struct {
 }
 
 func NewServer(ctx context.Context, config *ServerConfig) (*Inbound, error) {
+	if err := userroute.Validate(config.Email); err != nil {
+		return nil, errors.New("invalid SS-2022 account identity").Base(err)
+	}
 	networks := config.Network
 	if len(networks) == 0 {
 		networks = []net.Network{

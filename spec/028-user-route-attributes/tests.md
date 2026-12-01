@@ -1,8 +1,9 @@
 # Verification Plan: Structured User Matching
 
-Status: **Draft**, 2026-11-27; revised 2026-12-01. Parent: [spec.md](spec.md), algorithm:
-[algorithm.md](algorithm.md). Proposed tests do not exist unless labelled baseline.
-This documentation update runs no new-feature implementation, build or deployment.
+Status: **Implementing / qualification incomplete**, 2026-12-01. Parent:
+[spec.md](spec.md), algorithm: [algorithm.md](algorithm.md). This file defines the
+full required matrix; [implementation.md](implementation.md) distinguishes actual
+new tests/results, frozen baseline evidence and pending consumer/remote gates.
 
 ## 1. Baseline Evidence And Independent Oracle
 
@@ -15,9 +16,9 @@ go test ./app/router -run '^TestContractUserMatchingEdges$' -count=1
 go test -race -run '^TestRouteSyncer' -count=1 .
 ```
 
-They validate current behavior, not the unimplemented new grammar. Preserve the
+They validate pre-feature behavior, not the new grammar. Preserve the
 existing Core exact/domain/regexp vectors and Sidecar rendering cases, including
-a principal without `@`. No claim that AND groups or attrs are already working.
+a principal without `@`. New-grammar evidence is recorded separately in the ledger.
 
 For implementation tests, maintain a small independent semantic reference in
 tests only: straightforward strict canonical checks (bare token byte comparison)
@@ -36,7 +37,7 @@ V-025/V-026 are reserved: deployment verification is consumer-owned. V-025 moved
 via Config draft012 C01 to deferred Config draft013 R01; V-026 remains Config
 draft012 C02 for entry policy/compatibility. Port migration does not block that
 work. Do not reuse these IDs or count them as active Core acceptance cases.
-The matrix below contains 32 active Core/integration cases (V-001..V-024, V-027..V-034)
+The matrix below contains 42 active Core/integration cases (V-001..V-024, V-027..V-044)
 and those two reserved rows (V-025, V-026).
 
 | ID | Case | Required oracle |
@@ -59,9 +60,9 @@ and those two reserved rows (V-025, V-026).
 | V-016 | Reload/AddRule/AddUser/RemoveRule while requests run; invalid/non-canonical candidate | Each request uses one generation; failure retains old rules/users/counts and live service; no partial mutation; Sidecar prevalidates plan before removing old users |
 | V-017 | Concurrent clients, repeated use of one matcher, cancelled/no-match decisions | Race-free; no previous user's attrs or stale frame; bounded memory and deterministic cleanup |
 | V-018 | Targeted and nested balancer/fallback, loopback re-entry, spec018 static loop check, forced OB and API TestRoute | Same conditions/first-match/guard/spec018 behavior; each new decision has its own frame; no extra loopback or accounting wrapper |
-| V-019 | Real gRPC `GetUserMatcherInfo`, `ListRule`, `GetConnections(user_rows: true)`, rejected invalid user/rule, defensive invalid evaluation and `truncated` flag semantics | Strict canonical admission and UA-6 revocation capabilities advertised; InvalidArgument and preserved live state; untrimmed user filter matches leading-space principal; no credentials in new fields |
+| V-019 | Real gRPC `GetUserMatcherInfo`, `ListRule`, `GetConnections(user_rows: true, include_closing_users: true)`, rejected invalid user/rule, defensive invalid evaluation and independent `truncated` flags | C5 fields/versions/limits/Unicode profile match actual one-generation runtime; InvalidArgument and preserved live state; raw untrimmed user filter matches leading-space principal; no credentials in new fields |
 | V-020 | Older gRPC server or service absent | Unavailable, not empty/healthy; reconnect rechecks capability, not assumed restart; no disk-derived runtime claims |
-| V-021 | Ordinary Hy2 attr change: remove/add new attrs while QUIC connection stays open, then `CloseConnections(users: [old])` + `GetConnections(users: [old], user_rows: true)` | Cached owner identity proved before close; `CloseConnections` reports `pending == 0` and closes `old` QUIC conn + UDP sessions; `AuthHTTP` race with concurrent `DelByEmail` refused; reconnect gets `new` attrs; unrelated peers stay alive |
+| V-021 | Ordinary Hy2 attr change: remove/add new attrs while QUIC connection stays open, then close and query per-user live/closing state | Cached owner identity proved before close; same Core/inbound instance has zero live/closing old objects only after actual completion; AuthHTTP publish/revalidate race refused; reconnect gets new attrs; unrelated peers stay alive |
 | V-022 | TCP **and Unix-socket (`dsWorker`)** carriers across SS-2022, VLESS Mux.Cool (including `XUDP` `GlobalID`), sing-mux and AnyTLS; Hy2 `relay` attribute prohibition | Both `tcpWorker` and `dsWorker` bind and close `old` carriers/streams; `XUDP` sessions of `(inboundTag, lower(old))` are closed and cross-user/cross-inbound `GlobalID` reattach is refused; Hy2 `relay` rejects mutable attribute identities; unrelated owners preserved |
 | V-023 | Raw Stats and user+domain traffic before/after attr change; Sidecar snapshot/restart | Raw identities remain distinct; principal aggregation follows its explicit consumer contract, with exact totals, no replay/recount or lost history |
 | V-024 | Sidecar reverse/prefix mapping (`alice` vs `alice@gmail.com@landing-a`), empty-`DefaultRoute` `@auto;…` rendering, Portal grouping, `route_trace.py`, `route_loops.py`, `lifecycle.py`, `route_rename.py` and `cmd/xray-route-match` | Same shared vectors and Core semantics; plain usernames never prefix-collide with email accounts; `route_loops.py` never misses a loop through `landing:`/`attr:` rules; rename/lifecycle tools handle `landing:` |
@@ -73,8 +74,18 @@ and those two reserved rows (V-025, V-026).
 | V-030 | Final-`@` discriminator: `bob@Example.com`, `alice;note@example.com`, `alice;mode=us`, `alice@landing-a;`, `alice@Landing-A;mode=us` | First three remain legacy with baseline semantics; last two reserve the new shape and reject; principal semicolons never activate strict parsing |
 | V-031 | All non-`ToMemoryUser` admission paths: SOCKS5/HTTP account maps (JSON, direct protobuf, SOCKS-to-HTTP error propagation), SS-2022 single-user & relay destinations, AnyTLS `server.go` `New` direct protobuf error propagation, VMess `GetOrGenerateUser` | Canonical configured identities admit and route; malformed reserved-shape names fail `run -test`/startup or dynamic lookup without lower-case repair or misleading "email is required" errors; wrong/unconfigured credentials still reject; secrets never parsed as identities |
 | V-032 | Valid identity without `mode`, without `bypass`, legacy identity and an unknown generic key | Absent fact predicate is false, not an error/default; other facts still match; Core does not enforce a consumer's mode enum/cardinality; explicit ordered fallback works |
-| V-033 | Post-lookup / pre-bind handshake race: VLESS/Trojan connection passes `validator.Get` (`old`) and pauses before reading target address while UA-6 `Replace + Close + Confirm` runs, then finishes header and dispatches | `boundDispatcher` detects at first bind that exact `old` is no longer in `UserManager`, cancels/closes the connection and refuses dispatch/Mux.Cool carrier creation; zero leaked `old` route dispatches |
-| V-034 | UA-6 end-to-end 5-step protocol, Step 3 compensation and `autoAliasRouting` slot isolation across case-insensitive (SS-2022/VLESS) and byte-exact (AnyTLS/Hy2) managers | Injected `AddUser(new)` failure on one inbound immediately restores `old` on prior inbounds and closes nothing; mixed-case principal `Alice@…` deletes/replaces cleanly on AnyTLS/Hy2 via exact bytes; attribute edit on primary slot leaves regional alias accounts and their active connections untouched |
+| V-033 | Deterministic barriers after protocol lookup, around binding publication/revalidation, before child admission and around Hy2 SetUser/auth success; TCP and UDS | Both C3 orderings hold; close snapshot owns a published old entry or validation rejects an already removed one; no old payload after successful confirmation, no deadlock or late unowned carrier/child |
+| V-034 | UA-6 replacement across three inbounds and regional slots; fail each definitive transition, including compensation | A successful new credential is removed before restoring old; reverse journal order and exact raw account restore; later inverse failure stays reconciling; AnyTLS/SS2 UDP disconnections honestly reported; unchanged slots/connections untouched |
+| V-035 | One selected old closer blocked across repeat CloseConnections calls and user-row disappearance, plus an unrelated blocked user | Repeated zero pending cannot confirm; per-user closing remains visible until callback and owned retirement finish; releasing the unrelated user does not complete old and vice versa |
+| V-036 | Live-to-closing snapshot interleavings, retirement before callback finish and callback finish before child/initializer join | Never absent from both sets while an obligation exists; zero confirmation occurs only after both complete; overlapping closes count once; no cached TTL-as-completion |
+| V-037 | Core restart, second Core in same process, handler replacement under the same tag, gRPC reconnect and absent instance/closing fields | Instance changes interrupt the edit; fresh empty handler cannot complete old work; same-instance reconnect rechecks capability, not assumed restart; unavailable fields never become healthy zero |
+| V-038 | Go Unicode lowercase profile: U+212A vs k, I/i/U+0130, non-ASCII principals, whitespace and byte-exact managers | Shared vectors use the declared Go Unicode profile, not JS locale/full case folding; raw principal bytes preserved and colliding slots refused within an inbound; unknown profile blocks rendering |
+| V-039 | VMess static and generated identities with uppercase principal, valid structured suffix, malformed uppercase suffix, legacy names and existing cache entries | Validate before lookup; structured raw identity preserved; invalid generator input creates no cache/user and returns no user; legacy generated lowercase behavior unchanged |
+| V-040 | Lost/timed-out mutation response followed by a read that overtakes the still-blocked mutation | Read snapshot is not a fence; no inverse/forward retry while outcome ambiguous, no false complete; late original write cannot be followed by an unjournaled conflicting restore |
+| V-041 | Producer crash/resume at every journal boundary, newer desired edit and definitively retryable error budgets | Journal durable before mutation; one writer per account; resume only from actual same-instance settled state; no blind replay, all-user gap or unbounded loop; expired budget reports pending/failure |
+| V-042 | XUDP initializing/detached/active sessions racing close and same GlobalID from another inbound/user | Owned placeholder precedes dial; initializer cannot publish after claim; cross-owner conflict neither reuses nor evicts another user's link; old link/children stay in closing state until joined |
+| V-043 | Capability with no typed rules, hot invalid AddRule, compiler limits, exact loaded groups and old server response | Version/counters/groups describe one immutable generation, never a config guess or partial implementation; raw legacy groups remain unchanged; compile failure leaves generation/counts unchanged |
+| V-044 | Consumer-controlled plain-identity rollback with pending closers/unknown edit, then supported Core downgrade rehearsal | Old Core not selected until structured identities are removed and same-instance closing proof obtained; preserved plain rules/credentials and raw historical Stats survive; C6 gates tested before any live rendering |
 
 ## 3. Complexity And Allocation Gates
 
@@ -94,6 +105,7 @@ as a parser-performance oracle.
 | P06 | Repeat hot add/remove of expressions; 100000 distinct user identities | No persistent per-user entries; published matcher footprint follows current compiled inputs, not historical usernames |
 | P07 | Caller-owned strict validator + matcher, canonical and invalid near-limit data | `testing.AllocsPerRun` is zero for bounded low-level validation/matching; report error-formatting allocation separately; assert `uint16` span size (`[128]factSpan` == 1024 bytes) and no per-rule copies; derive capacity from maxKeys*maxValuesPerKey, with checked writes at each boundary |
 | P08 | Whole Router + Dispatcher: legacy only, typed configured but not reached, late hit, DNS second pass | Compare B/op and allocs/op to frozen baseline; canonical feature path targets zero additional allocations and no eager multi-KiB stack zeroing on legacy requests; inspect escape analysis, not only microbenchmarks |
+| P09 | First bind, pre-bound Hy2 children, Mux/XUDP creation/reattachment and concurrent closing reads with 1/20/200 accounts | Report lookup/lock/scan costs independently of parser work; no per-rule account scan, added global hot lock or user-history growth; no deadlock under slow closers; legacy/unused whole-path budget applies with the barrier enabled |
 
 Keep P04's membership counter separate from P03's validation steps and landing
 comparisons; combining them makes a logarithmic bound meaningless. For tiny sets
@@ -109,11 +121,14 @@ and separately measure reverse ordered, uppercase, duplicate-segment and limit+1
 rejection paths.
 
 Run at least ten samples on the same machine/toolchain with fixed CPU settings
-and retained raw results. Compare with `benchstat` when available. Proposed
+and retained raw results. Compare with `benchstat` when available. The V1
 legacy-only and configured-but-unused CPU regression budget is 5%; review confidence
 intervals and repeated samples rather than a single fragile wall-clock assertion.
-The numeric budget remains subject to approval/inventory; do not claim universal
-throughput across machines or call a failed allocation target passed.
+The V1 budget is <=5% regression for legacy-only/configured-but-unused whole-path
+CPU and zero additional common canonical-path allocations. Compare at least ten
+paired samples with 95% confidence intervals; an interval crossing the limit is
+inconclusive and needs more samples or a documented spec revision, not a pass. Do
+not claim universal throughput across machines or call a failed allocation target passed.
 
 ## 4. Fuzz And Property Tests
 
@@ -139,19 +154,20 @@ throughput across machines or call a failed allocation target passed.
   (`> 64 KiB` in test corpus) proving principal length never overflows `uint16` suffix
   offsets. Keep input-length scaling and comparator-count assertions alongside corpus replay.
 
-## 5. Future Commands After Implementation Authorization
+## 5. Repeatable Commands
 
 Use a stable new `UserRoute` name family. First prove test/benchmark discovery;
-zero matching tests or fuzz targets is not a pass. Commands below are planned,
-not executed by writing the draft. Place each fuzz target in its owning package.
+zero matching tests or fuzz targets is not a pass. Execution evidence belongs in
+[implementation.md](implementation.md); this command list is not a passing receipt.
+Place each fuzz target in its owning package.
 
 ```sh
-go test ./app/router/... ./infra/conf ./common/protocol ./proxy/socks ./proxy/http ./proxy/anytls ./proxy/shadowsocks_2022 ./proxy/vmess/... ./app/dispatcher ./app/proxyman/... ./transport/internet/hysteria ./common/mux/... -list 'UserRoute'
-go test ./app/router/... ./infra/conf ./common/protocol ./proxy/socks ./proxy/http ./proxy/anytls ./proxy/shadowsocks_2022 ./proxy/vmess/... ./app/dispatcher ./app/proxyman/... ./transport/internet/hysteria ./common/mux/... -run 'UserRoute' -count=1
-go test -race ./app/router/... ./infra/conf ./common/protocol ./proxy/socks ./proxy/http ./proxy/anytls ./proxy/shadowsocks_2022 ./proxy/vmess/... ./app/dispatcher ./app/proxyman/... ./transport/internet/hysteria ./common/mux/... -run 'UserRoute' -count=10
+go test ./app/router/... ./infra/conf ./common/protocol/... ./proxy/socks ./proxy/http ./proxy/anytls ./proxy/shadowsocks_2022 ./proxy/vmess/... ./app/dispatcher ./app/proxyman/... ./transport/internet/hysteria ./common/mux/... -list 'UserRoute'
+go test ./app/router/... ./infra/conf ./common/protocol/... ./proxy/socks ./proxy/http ./proxy/anytls ./proxy/shadowsocks_2022 ./proxy/vmess/... ./app/dispatcher ./app/proxyman/... ./transport/internet/hysteria ./common/mux/... -run 'UserRoute' -count=1
+go test -race ./app/router/... ./infra/conf ./common/protocol/... ./proxy/socks ./proxy/http ./proxy/anytls ./proxy/shadowsocks_2022 ./proxy/vmess/... ./app/dispatcher ./app/proxyman/... ./transport/internet/hysteria ./common/mux/... -run 'UserRoute' -count=10
 go test ./app/router -run '^$' -bench 'UserRoute' -benchmem -count=10
-go test ./app/router -run '^$' -fuzz '^FuzzUserRouteIdentity$' -fuzztime=60s
-go test ./app/router -run '^$' -fuzz '^FuzzUserRouteExpression$' -fuzztime=60s
+go test ./common/protocol/userroute -run '^$' -fuzz '^FuzzUserRouteIdentity$' -fuzztime=60s
+go test ./common/protocol/userroute -run '^$' -fuzz '^FuzzUserRouteExpression$' -fuzztime=60s
 go test -race ./app/router/... ./features/routing/... ./app/dispatcher ./app/proxyman/... ./common/mux/... -count=1
 bash .github/check-gofmt.sh
 go vet ./...
@@ -167,4 +183,14 @@ Retain source/toolchain/CPU identity, test names/exit codes, discovery output,
 golden-vector version, comparator counts, allocation/heap and benchmark samples,
 real RPC/backend evidence, carrier transitions and all skips/failures. Baseline
 tests, a design bound and a working optimized implementation are three different
-claims; this draft provides the first review evidence and the second design only.
+claims; this specification provides the first review evidence and the second design only.
+
+## 6. Task Ownership And Evidence
+
+[tasks.md](tasks.md) maps all UA requirements and V/P cases to Core work or explicitly
+consumer-owned gates. V-023/V-024/V-034/V-040/V-041/V-044 require the adopting consumer
+specs and actual client behavior; a Core-only unit suite cannot mark them complete.
+New vectors/fixtures must distinguish the current pending/count behavior from the
+new closing observation, and the old race schedule from the new barrier. Keep expected
+failures against the pre-feature tree as negative controls. The implementation ledger
+records executed subsets and gaps; no consumer or remote qualification is inferred.

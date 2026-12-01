@@ -85,6 +85,13 @@ func NewMultiServer(ctx context.Context, config *MultiUserServerConfig) (*MultiU
 		udpMasterCipher: masterBlock,
 		policyManager:   v.GetFeature(policy.ManagerType()).(policy.Manager),
 	}
+	if inbound := session.InboundFromContext(ctx); inbound != nil {
+		i.udpSessions.epoch = inbound.LifecycleEpoch
+	}
+	i.udpSessions.validateUser = func(user *protocol.MemoryUser) bool {
+		current, _ := i.usersByEmail.Load(strings.ToLower(user.Email))
+		return current != nil && current.Email == user.Email
+	}
 
 	for idx, user := range config.Users {
 		if user.Email == "" {
@@ -177,6 +184,19 @@ func (i *MultiUserInbound) UserSessions() map[string]uint64 {
 	i.udpSessions.sessions.Range(func(_ uint64, s *ServerUDPSession) bool {
 		s.Lock()
 		if !s.closed && s.User != nil {
+			counts[s.User.Email]++
+		}
+		s.Unlock()
+		return true
+	})
+	return counts
+}
+
+func (i *MultiUserInbound) ClosingUserSessions() map[string]uint64 {
+	counts := make(map[string]uint64)
+	i.udpSessions.sessions.Range(func(_ uint64, s *ServerUDPSession) bool {
+		s.Lock()
+		if s.closed && s.User != nil {
 			counts[s.User.Email]++
 		}
 		s.Unlock()

@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	handlercmd "github.com/xtls/xray-core/app/proxyman/command"
+	routercmd "github.com/xtls/xray-core/app/router/command"
 	"github.com/xtls/xray-core/core"
 )
 
@@ -25,12 +26,17 @@ import (
 // (dave), Hy2 (erin) and a Hy2 relay (relayed rides owner's connection).
 
 type connFixture struct {
-	api   handlercmd.HandlerServiceClient
-	doors map[string]int
-	udp   int // the UDP door
+	api     handlercmd.HandlerServiceClient
+	routing routercmd.RoutingServiceClient
+	doors   map[string]int
+	udp     int // the UDP door
 }
 
 func startConnFixture(t *testing.T) *connFixture {
+	return startConnFixtureWith(t, nil)
+}
+
+func startConnFixtureWith(t *testing.T, mutate func(map[string]any)) *connFixture {
 	t.Helper()
 	echo, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -170,13 +176,17 @@ func startConnFixture(t *testing.T) *connFixture {
 	door("erin", "hy2-erin")
 	door("relayed", "relay")
 
-	raw, err := json.Marshal(map[string]any{
+	configuration := map[string]any{
 		"log":       map[string]any{"loglevel": "error", "access": "none"},
 		"api":       map[string]any{"tag": "api", "listen": fmt.Sprintf("127.0.0.1:%d", apiPort), "services": []string{"HandlerService"}},
 		"inbounds":  inbounds,
 		"outbounds": outbounds,
 		"routing":   map[string]any{"rules": rules},
-	})
+	}
+	if mutate != nil {
+		mutate(configuration)
+	}
+	raw, err := json.Marshal(configuration)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,6 +201,7 @@ func startConnFixture(t *testing.T) *connFixture {
 	}
 	t.Cleanup(func() { conn.Close() })
 	f.api = handlercmd.NewHandlerServiceClient(conn)
+	f.routing = routercmd.NewRoutingServiceClient(conn)
 	return f
 }
 

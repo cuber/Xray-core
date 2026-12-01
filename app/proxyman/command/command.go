@@ -9,11 +9,14 @@ import (
 	"github.com/xtls/xray-core/common/errors"
 	"github.com/xtls/xray-core/common/mux"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/inbound"
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/proxy"
 	grpc "google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // InboundOperation is the interface for operations that applies to inbound handlers.
@@ -38,6 +41,12 @@ func getInbound(handler inbound.Handler) (proxy.Inbound, error) {
 
 // ApplyInbound implements InboundOperation.
 func (op *AddUserOperation) ApplyInbound(ctx context.Context, handler inbound.Handler) error {
+	if op.User == nil {
+		return status.Error(codes.InvalidArgument, "missing user")
+	}
+	if err := userroute.Validate(op.User.Email); err != nil {
+		return status.Error(codes.InvalidArgument, err.Error())
+	}
 	p, err := getInbound(handler)
 	if err != nil {
 		return err

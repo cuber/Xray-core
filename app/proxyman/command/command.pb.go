@@ -2170,9 +2170,10 @@ type GetConnectionsRequest struct {
 	// Adds one row per user with a live object.
 	UserRows bool `protobuf:"varint,2,opt,name=user_rows,json=userRows,proto3" json:"user_rows,omitempty"`
 	// With user_rows, only these users, by email, case-insensitive.
-	Users         []string `protobuf:"bytes,3,rep,name=users,proto3" json:"users,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Users               []string `protobuf:"bytes,3,rep,name=users,proto3" json:"users,omitempty"`
+	IncludeClosingUsers bool     `protobuf:"varint,4,opt,name=include_closing_users,json=includeClosingUsers,proto3" json:"include_closing_users,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetConnectionsRequest) Reset() {
@@ -2226,10 +2227,18 @@ func (x *GetConnectionsRequest) GetUsers() []string {
 	return nil
 }
 
+func (x *GetConnectionsRequest) GetIncludeClosingUsers() bool {
+	if x != nil {
+		return x.IncludeClosingUsers
+	}
+	return false
+}
+
 type ConnectionUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          string                 `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
-	Counts        *ConnectionCounts      `protobuf:"bytes,2,opt,name=counts,proto3" json:"counts,omitempty"`
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	User          string                      `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Counts        *ConnectionCounts           `protobuf:"bytes,2,opt,name=counts,proto3" json:"counts,omitempty"`
+	RouteIdentity *protocol.UserRouteIdentity `protobuf:"bytes,3,opt,name=route_identity,json=routeIdentity,proto3" json:"route_identity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2278,6 +2287,125 @@ func (x *ConnectionUser) GetCounts() *ConnectionCounts {
 	return nil
 }
 
+func (x *ConnectionUser) GetRouteIdentity() *protocol.UserRouteIdentity {
+	if x != nil {
+		return x.RouteIdentity
+	}
+	return nil
+}
+
+type ConnectionClosingUser struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          string                 `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Objects       uint64                 `protobuf:"varint,2,opt,name=objects,proto3" json:"objects,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectionClosingUser) Reset() {
+	*x = ConnectionClosingUser{}
+	mi := &file_app_proxyman_command_command_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectionClosingUser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectionClosingUser) ProtoMessage() {}
+
+func (x *ConnectionClosingUser) ProtoReflect() protoreflect.Message {
+	mi := &file_app_proxyman_command_command_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectionClosingUser.ProtoReflect.Descriptor instead.
+func (*ConnectionClosingUser) Descriptor() ([]byte, []int) {
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ConnectionClosingUser) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
+func (x *ConnectionClosingUser) GetObjects() uint64 {
+	if x != nil {
+		return x.Objects
+	}
+	return 0
+}
+
+type ConnectionCloseState struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Users         []*ConnectionClosingUser `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	Truncated     bool                     `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Available     bool                     `protobuf:"varint,3,opt,name=available,proto3" json:"available,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectionCloseState) Reset() {
+	*x = ConnectionCloseState{}
+	mi := &file_app_proxyman_command_command_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectionCloseState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectionCloseState) ProtoMessage() {}
+
+func (x *ConnectionCloseState) ProtoReflect() protoreflect.Message {
+	mi := &file_app_proxyman_command_command_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectionCloseState.ProtoReflect.Descriptor instead.
+func (*ConnectionCloseState) Descriptor() ([]byte, []int) {
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ConnectionCloseState) GetUsers() []*ConnectionClosingUser {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
+func (x *ConnectionCloseState) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *ConnectionCloseState) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
 type InboundConnections struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Tag    string                 `protobuf:"bytes,1,opt,name=tag,proto3" json:"tag,omitempty"`
@@ -2292,15 +2420,17 @@ type InboundConnections struct {
 	// Active sing-mux carriers by stream protocol: smux, yamux, h2mux.
 	SingMuxProtocols map[string]uint64 `protobuf:"bytes,7,rep,name=sing_mux_protocols,json=singMuxProtocols,proto3" json:"sing_mux_protocols,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	// By email; at most 4096.
-	Users         []*ConnectionUser `protobuf:"bytes,8,rep,name=users,proto3" json:"users,omitempty"`
-	Truncated     bool              `protobuf:"varint,9,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Users             []*ConnectionUser     `protobuf:"bytes,8,rep,name=users,proto3" json:"users,omitempty"`
+	Truncated         bool                  `protobuf:"varint,9,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	CloseState        *ConnectionCloseState `protobuf:"bytes,10,opt,name=close_state,json=closeState,proto3" json:"close_state,omitempty"`
+	InboundInstanceId string                `protobuf:"bytes,11,opt,name=inbound_instance_id,json=inboundInstanceId,proto3" json:"inbound_instance_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *InboundConnections) Reset() {
 	*x = InboundConnections{}
-	mi := &file_app_proxyman_command_command_proto_msgTypes[38]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2312,7 +2442,7 @@ func (x *InboundConnections) String() string {
 func (*InboundConnections) ProtoMessage() {}
 
 func (x *InboundConnections) ProtoReflect() protoreflect.Message {
-	mi := &file_app_proxyman_command_command_proto_msgTypes[38]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2325,7 +2455,7 @@ func (x *InboundConnections) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundConnections.ProtoReflect.Descriptor instead.
 func (*InboundConnections) Descriptor() ([]byte, []int) {
-	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{38}
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *InboundConnections) GetTag() string {
@@ -2391,16 +2521,31 @@ func (x *InboundConnections) GetTruncated() bool {
 	return false
 }
 
+func (x *InboundConnections) GetCloseState() *ConnectionCloseState {
+	if x != nil {
+		return x.CloseState
+	}
+	return nil
+}
+
+func (x *InboundConnections) GetInboundInstanceId() string {
+	if x != nil {
+		return x.InboundInstanceId
+	}
+	return ""
+}
+
 type GetConnectionsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Inbounds      []*InboundConnections  `protobuf:"bytes,1,rep,name=inbounds,proto3" json:"inbounds,omitempty"`
+	InstanceId    string                 `protobuf:"bytes,2,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetConnectionsResponse) Reset() {
 	*x = GetConnectionsResponse{}
-	mi := &file_app_proxyman_command_command_proto_msgTypes[39]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2412,7 +2557,7 @@ func (x *GetConnectionsResponse) String() string {
 func (*GetConnectionsResponse) ProtoMessage() {}
 
 func (x *GetConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_proxyman_command_command_proto_msgTypes[39]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +2570,7 @@ func (x *GetConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*GetConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{39}
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetConnectionsResponse) GetInbounds() []*InboundConnections {
@@ -2433,6 +2578,13 @@ func (x *GetConnectionsResponse) GetInbounds() []*InboundConnections {
 		return x.Inbounds
 	}
 	return nil
+}
+
+func (x *GetConnectionsResponse) GetInstanceId() string {
+	if x != nil {
+		return x.InstanceId
+	}
+	return ""
 }
 
 // spec026 R3.
@@ -2453,7 +2605,7 @@ type CloseConnectionsRequest struct {
 
 func (x *CloseConnectionsRequest) Reset() {
 	*x = CloseConnectionsRequest{}
-	mi := &file_app_proxyman_command_command_proto_msgTypes[40]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2465,7 +2617,7 @@ func (x *CloseConnectionsRequest) String() string {
 func (*CloseConnectionsRequest) ProtoMessage() {}
 
 func (x *CloseConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_proxyman_command_command_proto_msgTypes[40]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2478,7 +2630,7 @@ func (x *CloseConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*CloseConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{40}
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CloseConnectionsRequest) GetUsers() []string {
@@ -2522,14 +2674,15 @@ type InboundClosed struct {
 	// The objects the call selected and closed.
 	Closed *ConnectionCounts `protobuf:"bytes,2,opt,name=closed,proto3" json:"closed,omitempty"`
 	// Closes still running when the call returned; they finish on their own.
-	Pending       uint64 `protobuf:"varint,3,opt,name=pending,proto3" json:"pending,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Pending           uint64 `protobuf:"varint,3,opt,name=pending,proto3" json:"pending,omitempty"`
+	InboundInstanceId string `protobuf:"bytes,4,opt,name=inbound_instance_id,json=inboundInstanceId,proto3" json:"inbound_instance_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *InboundClosed) Reset() {
 	*x = InboundClosed{}
-	mi := &file_app_proxyman_command_command_proto_msgTypes[41]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2541,7 +2694,7 @@ func (x *InboundClosed) String() string {
 func (*InboundClosed) ProtoMessage() {}
 
 func (x *InboundClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_app_proxyman_command_command_proto_msgTypes[41]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2554,7 +2707,7 @@ func (x *InboundClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundClosed.ProtoReflect.Descriptor instead.
 func (*InboundClosed) Descriptor() ([]byte, []int) {
-	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{41}
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *InboundClosed) GetTag() string {
@@ -2578,16 +2731,24 @@ func (x *InboundClosed) GetPending() uint64 {
 	return 0
 }
 
+func (x *InboundClosed) GetInboundInstanceId() string {
+	if x != nil {
+		return x.InboundInstanceId
+	}
+	return ""
+}
+
 type CloseConnectionsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Inbounds      []*InboundClosed       `protobuf:"bytes,1,rep,name=inbounds,proto3" json:"inbounds,omitempty"`
+	InstanceId    string                 `protobuf:"bytes,2,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CloseConnectionsResponse) Reset() {
 	*x = CloseConnectionsResponse{}
-	mi := &file_app_proxyman_command_command_proto_msgTypes[42]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2599,7 +2760,7 @@ func (x *CloseConnectionsResponse) String() string {
 func (*CloseConnectionsResponse) ProtoMessage() {}
 
 func (x *CloseConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_proxyman_command_command_proto_msgTypes[42]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2612,7 +2773,7 @@ func (x *CloseConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*CloseConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{42}
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CloseConnectionsResponse) GetInbounds() []*InboundClosed {
@@ -2620,6 +2781,13 @@ func (x *CloseConnectionsResponse) GetInbounds() []*InboundClosed {
 		return x.Inbounds
 	}
 	return nil
+}
+
+func (x *CloseConnectionsResponse) GetInstanceId() string {
+	if x != nil {
+		return x.InstanceId
+	}
+	return ""
 }
 
 type Config struct {
@@ -2630,7 +2798,7 @@ type Config struct {
 
 func (x *Config) Reset() {
 	*x = Config{}
-	mi := &file_app_proxyman_command_command_proto_msgTypes[43]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2642,7 +2810,7 @@ func (x *Config) String() string {
 func (*Config) ProtoMessage() {}
 
 func (x *Config) ProtoReflect() protoreflect.Message {
-	mi := &file_app_proxyman_command_command_proto_msgTypes[43]
+	mi := &file_app_proxyman_command_command_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2655,14 +2823,14 @@ func (x *Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Config.ProtoReflect.Descriptor instead.
 func (*Config) Descriptor() ([]byte, []int) {
-	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{43}
+	return file_app_proxyman_command_command_proto_rawDescGZIP(), []int{45}
 }
 
 var File_app_proxyman_command_command_proto protoreflect.FileDescriptor
 
 const file_app_proxyman_command_command_proto_rawDesc = "" +
 	"\n" +
-	"\"app/proxyman/command/command.proto\x12\x19xray.app.proxyman.command\x1a\x1acommon/protocol/user.proto\x1a!common/serial/typed_message.proto\x1a\x11core/config.proto\"B\n" +
+	"\"app/proxyman/command/command.proto\x12\x19xray.app.proxyman.command\x1a\x1acommon/protocol/user.proto\x1a common/protocol/user_route.proto\x1a!common/serial/typed_message.proto\x1a\x11core/config.proto\"B\n" +
 	"\x10AddUserOperation\x12.\n" +
 	"\x04user\x18\x01 \x01(\v2\x1a.xray.common.protocol.UserR\x04user\"+\n" +
 	"\x13RemoveUserOperation\x12\x14\n" +
@@ -2817,14 +2985,23 @@ const file_app_proxyman_command_command_proto_rawDesc = "" +
 	"\vhy2_streams\x18\x05 \x01(\x04R\n" +
 	"hy2Streams\x12(\n" +
 	"\x10hy2_udp_sessions\x18\x06 \x01(\x04R\x0ehy2UdpSessions\x12!\n" +
-	"\fudp_sessions\x18\a \x01(\x04R\vudpSessions\"^\n" +
+	"\fudp_sessions\x18\a \x01(\x04R\vudpSessions\"\x92\x01\n" +
 	"\x15GetConnectionsRequest\x12\x12\n" +
 	"\x04tags\x18\x01 \x03(\tR\x04tags\x12\x1b\n" +
 	"\tuser_rows\x18\x02 \x01(\bR\buserRows\x12\x14\n" +
-	"\x05users\x18\x03 \x03(\tR\x05users\"i\n" +
+	"\x05users\x18\x03 \x03(\tR\x05users\x122\n" +
+	"\x15include_closing_users\x18\x04 \x01(\bR\x13includeClosingUsers\"\xb9\x01\n" +
 	"\x0eConnectionUser\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12C\n" +
-	"\x06counts\x18\x02 \x01(\v2+.xray.app.proxyman.command.ConnectionCountsR\x06counts\"\x8a\x04\n" +
+	"\x06counts\x18\x02 \x01(\v2+.xray.app.proxyman.command.ConnectionCountsR\x06counts\x12N\n" +
+	"\x0eroute_identity\x18\x03 \x01(\v2'.xray.common.protocol.UserRouteIdentityR\rrouteIdentity\"E\n" +
+	"\x15ConnectionClosingUser\x12\x12\n" +
+	"\x04user\x18\x01 \x01(\tR\x04user\x12\x18\n" +
+	"\aobjects\x18\x02 \x01(\x04R\aobjects\"\x9a\x01\n" +
+	"\x14ConnectionCloseState\x12F\n" +
+	"\x05users\x18\x01 \x03(\v20.xray.app.proxyman.command.ConnectionClosingUserR\x05users\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x1c\n" +
+	"\tavailable\x18\x03 \x01(\bR\tavailable\"\x8c\x05\n" +
 	"\x12InboundConnections\x12\x10\n" +
 	"\x03tag\x18\x01 \x01(\tR\x03tag\x12C\n" +
 	"\x06counts\x18\x02 \x01(\v2+.xray.app.proxyman.command.ConnectionCountsR\x06counts\x12\x18\n" +
@@ -2834,24 +3011,33 @@ const file_app_proxyman_command_command_proto_rawDesc = "" +
 	"\x10sing_mux_streams\x18\x06 \x01(\x04R\x0esingMuxStreams\x12q\n" +
 	"\x12sing_mux_protocols\x18\a \x03(\v2C.xray.app.proxyman.command.InboundConnections.SingMuxProtocolsEntryR\x10singMuxProtocols\x12?\n" +
 	"\x05users\x18\b \x03(\v2).xray.app.proxyman.command.ConnectionUserR\x05users\x12\x1c\n" +
-	"\ttruncated\x18\t \x01(\bR\ttruncated\x1aC\n" +
+	"\ttruncated\x18\t \x01(\bR\ttruncated\x12P\n" +
+	"\vclose_state\x18\n" +
+	" \x01(\v2/.xray.app.proxyman.command.ConnectionCloseStateR\n" +
+	"closeState\x12.\n" +
+	"\x13inbound_instance_id\x18\v \x01(\tR\x11inboundInstanceId\x1aC\n" +
 	"\x15SingMuxProtocolsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"c\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\x84\x01\n" +
 	"\x16GetConnectionsResponse\x12I\n" +
-	"\binbounds\x18\x01 \x03(\v2-.xray.app.proxyman.command.InboundConnectionsR\binbounds\"\x9d\x01\n" +
+	"\binbounds\x18\x01 \x03(\v2-.xray.app.proxyman.command.InboundConnectionsR\binbounds\x12\x1f\n" +
+	"\vinstance_id\x18\x02 \x01(\tR\n" +
+	"instanceId\"\x9d\x01\n" +
 	"\x17CloseConnectionsRequest\x12\x14\n" +
 	"\x05users\x18\x01 \x03(\tR\x05users\x12\x1b\n" +
 	"\tall_users\x18\x02 \x01(\bR\ballUsers\x12\x12\n" +
 	"\x04tags\x18\x03 \x03(\tR\x04tags\x12#\n" +
 	"\rexclude_users\x18\x04 \x03(\tR\fexcludeUsers\x12\x16\n" +
-	"\x06reason\x18\x05 \x01(\tR\x06reason\"\x80\x01\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"\xb0\x01\n" +
 	"\rInboundClosed\x12\x10\n" +
 	"\x03tag\x18\x01 \x01(\tR\x03tag\x12C\n" +
 	"\x06closed\x18\x02 \x01(\v2+.xray.app.proxyman.command.ConnectionCountsR\x06closed\x12\x18\n" +
-	"\apending\x18\x03 \x01(\x04R\apending\"`\n" +
+	"\apending\x18\x03 \x01(\x04R\apending\x12.\n" +
+	"\x13inbound_instance_id\x18\x04 \x01(\tR\x11inboundInstanceId\"\x81\x01\n" +
 	"\x18CloseConnectionsResponse\x12D\n" +
-	"\binbounds\x18\x01 \x03(\v2(.xray.app.proxyman.command.InboundClosedR\binbounds\"\b\n" +
+	"\binbounds\x18\x01 \x03(\v2(.xray.app.proxyman.command.InboundClosedR\binbounds\x12\x1f\n" +
+	"\vinstance_id\x18\x02 \x01(\tR\n" +
+	"instanceId\"\b\n" +
 	"\x06Config2\x9f\r\n" +
 	"\x0eHandlerService\x12k\n" +
 	"\n" +
@@ -2883,7 +3069,7 @@ func file_app_proxyman_command_command_proto_rawDescGZIP() []byte {
 	return file_app_proxyman_command_command_proto_rawDescData
 }
 
-var file_app_proxyman_command_command_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_app_proxyman_command_command_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_app_proxyman_command_command_proto_goTypes = []any{
 	(*AddUserOperation)(nil),             // 0: xray.app.proxyman.command.AddUserOperation
 	(*RemoveUserOperation)(nil),          // 1: xray.app.proxyman.command.RemoveUserOperation
@@ -2923,31 +3109,34 @@ var file_app_proxyman_command_command_proto_goTypes = []any{
 	(*ConnectionCounts)(nil),             // 35: xray.app.proxyman.command.ConnectionCounts
 	(*GetConnectionsRequest)(nil),        // 36: xray.app.proxyman.command.GetConnectionsRequest
 	(*ConnectionUser)(nil),               // 37: xray.app.proxyman.command.ConnectionUser
-	(*InboundConnections)(nil),           // 38: xray.app.proxyman.command.InboundConnections
-	(*GetConnectionsResponse)(nil),       // 39: xray.app.proxyman.command.GetConnectionsResponse
-	(*CloseConnectionsRequest)(nil),      // 40: xray.app.proxyman.command.CloseConnectionsRequest
-	(*InboundClosed)(nil),                // 41: xray.app.proxyman.command.InboundClosed
-	(*CloseConnectionsResponse)(nil),     // 42: xray.app.proxyman.command.CloseConnectionsResponse
-	(*Config)(nil),                       // 43: xray.app.proxyman.command.Config
-	nil,                                  // 44: xray.app.proxyman.command.SingMuxStats.ActiveCarriersEntry
-	nil,                                  // 45: xray.app.proxyman.command.SingMuxStats.RejectedEntry
-	nil,                                  // 46: xray.app.proxyman.command.InboundConnections.SingMuxProtocolsEntry
-	(*protocol.User)(nil),                // 47: xray.common.protocol.User
-	(*core.InboundHandlerConfig)(nil),    // 48: xray.core.InboundHandlerConfig
-	(*serial.TypedMessage)(nil),          // 49: xray.common.serial.TypedMessage
-	(*core.OutboundHandlerConfig)(nil),   // 50: xray.core.OutboundHandlerConfig
+	(*ConnectionClosingUser)(nil),        // 38: xray.app.proxyman.command.ConnectionClosingUser
+	(*ConnectionCloseState)(nil),         // 39: xray.app.proxyman.command.ConnectionCloseState
+	(*InboundConnections)(nil),           // 40: xray.app.proxyman.command.InboundConnections
+	(*GetConnectionsResponse)(nil),       // 41: xray.app.proxyman.command.GetConnectionsResponse
+	(*CloseConnectionsRequest)(nil),      // 42: xray.app.proxyman.command.CloseConnectionsRequest
+	(*InboundClosed)(nil),                // 43: xray.app.proxyman.command.InboundClosed
+	(*CloseConnectionsResponse)(nil),     // 44: xray.app.proxyman.command.CloseConnectionsResponse
+	(*Config)(nil),                       // 45: xray.app.proxyman.command.Config
+	nil,                                  // 46: xray.app.proxyman.command.SingMuxStats.ActiveCarriersEntry
+	nil,                                  // 47: xray.app.proxyman.command.SingMuxStats.RejectedEntry
+	nil,                                  // 48: xray.app.proxyman.command.InboundConnections.SingMuxProtocolsEntry
+	(*protocol.User)(nil),                // 49: xray.common.protocol.User
+	(*core.InboundHandlerConfig)(nil),    // 50: xray.core.InboundHandlerConfig
+	(*serial.TypedMessage)(nil),          // 51: xray.common.serial.TypedMessage
+	(*core.OutboundHandlerConfig)(nil),   // 52: xray.core.OutboundHandlerConfig
+	(*protocol.UserRouteIdentity)(nil),   // 53: xray.common.protocol.UserRouteIdentity
 }
 var file_app_proxyman_command_command_proto_depIdxs = []int32{
-	47, // 0: xray.app.proxyman.command.AddUserOperation.user:type_name -> xray.common.protocol.User
-	48, // 1: xray.app.proxyman.command.AddInboundRequest.inbound:type_name -> xray.core.InboundHandlerConfig
-	49, // 2: xray.app.proxyman.command.AlterInboundRequest.operation:type_name -> xray.common.serial.TypedMessage
-	48, // 3: xray.app.proxyman.command.ListInboundsResponse.inbounds:type_name -> xray.core.InboundHandlerConfig
-	47, // 4: xray.app.proxyman.command.GetInboundUserResponse.users:type_name -> xray.common.protocol.User
-	50, // 5: xray.app.proxyman.command.AddOutboundRequest.outbound:type_name -> xray.core.OutboundHandlerConfig
-	49, // 6: xray.app.proxyman.command.AlterOutboundRequest.operation:type_name -> xray.common.serial.TypedMessage
-	50, // 7: xray.app.proxyman.command.ListOutboundsResponse.outbounds:type_name -> xray.core.OutboundHandlerConfig
-	44, // 8: xray.app.proxyman.command.SingMuxStats.active_carriers:type_name -> xray.app.proxyman.command.SingMuxStats.ActiveCarriersEntry
-	45, // 9: xray.app.proxyman.command.SingMuxStats.rejected:type_name -> xray.app.proxyman.command.SingMuxStats.RejectedEntry
+	49, // 0: xray.app.proxyman.command.AddUserOperation.user:type_name -> xray.common.protocol.User
+	50, // 1: xray.app.proxyman.command.AddInboundRequest.inbound:type_name -> xray.core.InboundHandlerConfig
+	51, // 2: xray.app.proxyman.command.AlterInboundRequest.operation:type_name -> xray.common.serial.TypedMessage
+	50, // 3: xray.app.proxyman.command.ListInboundsResponse.inbounds:type_name -> xray.core.InboundHandlerConfig
+	49, // 4: xray.app.proxyman.command.GetInboundUserResponse.users:type_name -> xray.common.protocol.User
+	52, // 5: xray.app.proxyman.command.AddOutboundRequest.outbound:type_name -> xray.core.OutboundHandlerConfig
+	51, // 6: xray.app.proxyman.command.AlterOutboundRequest.operation:type_name -> xray.common.serial.TypedMessage
+	52, // 7: xray.app.proxyman.command.ListOutboundsResponse.outbounds:type_name -> xray.core.OutboundHandlerConfig
+	46, // 8: xray.app.proxyman.command.SingMuxStats.active_carriers:type_name -> xray.app.proxyman.command.SingMuxStats.ActiveCarriersEntry
+	47, // 9: xray.app.proxyman.command.SingMuxStats.rejected:type_name -> xray.app.proxyman.command.SingMuxStats.RejectedEntry
 	22, // 10: xray.app.proxyman.command.InboundMuxStats.sing_mux:type_name -> xray.app.proxyman.command.SingMuxStats
 	23, // 11: xray.app.proxyman.command.InboundMuxStats.mux_cool:type_name -> xray.app.proxyman.command.MuxCoolStats
 	24, // 12: xray.app.proxyman.command.GetInboundMuxStatsResponse.inbounds:type_name -> xray.app.proxyman.command.InboundMuxStats
@@ -2960,45 +3149,48 @@ var file_app_proxyman_command_command_proto_depIdxs = []int32{
 	32, // 19: xray.app.proxyman.command.QuicHandlerStats.relay:type_name -> xray.app.proxyman.command.QuicRelay
 	33, // 20: xray.app.proxyman.command.GetQuicStatsResponse.handlers:type_name -> xray.app.proxyman.command.QuicHandlerStats
 	35, // 21: xray.app.proxyman.command.ConnectionUser.counts:type_name -> xray.app.proxyman.command.ConnectionCounts
-	35, // 22: xray.app.proxyman.command.InboundConnections.counts:type_name -> xray.app.proxyman.command.ConnectionCounts
-	46, // 23: xray.app.proxyman.command.InboundConnections.sing_mux_protocols:type_name -> xray.app.proxyman.command.InboundConnections.SingMuxProtocolsEntry
-	37, // 24: xray.app.proxyman.command.InboundConnections.users:type_name -> xray.app.proxyman.command.ConnectionUser
-	38, // 25: xray.app.proxyman.command.GetConnectionsResponse.inbounds:type_name -> xray.app.proxyman.command.InboundConnections
-	35, // 26: xray.app.proxyman.command.InboundClosed.closed:type_name -> xray.app.proxyman.command.ConnectionCounts
-	41, // 27: xray.app.proxyman.command.CloseConnectionsResponse.inbounds:type_name -> xray.app.proxyman.command.InboundClosed
-	2,  // 28: xray.app.proxyman.command.HandlerService.AddInbound:input_type -> xray.app.proxyman.command.AddInboundRequest
-	4,  // 29: xray.app.proxyman.command.HandlerService.RemoveInbound:input_type -> xray.app.proxyman.command.RemoveInboundRequest
-	6,  // 30: xray.app.proxyman.command.HandlerService.AlterInbound:input_type -> xray.app.proxyman.command.AlterInboundRequest
-	8,  // 31: xray.app.proxyman.command.HandlerService.ListInbounds:input_type -> xray.app.proxyman.command.ListInboundsRequest
-	10, // 32: xray.app.proxyman.command.HandlerService.GetInboundUsers:input_type -> xray.app.proxyman.command.GetInboundUserRequest
-	10, // 33: xray.app.proxyman.command.HandlerService.GetInboundUsersCount:input_type -> xray.app.proxyman.command.GetInboundUserRequest
-	21, // 34: xray.app.proxyman.command.HandlerService.GetInboundMuxStats:input_type -> xray.app.proxyman.command.GetInboundMuxStatsRequest
-	26, // 35: xray.app.proxyman.command.HandlerService.GetQuicStats:input_type -> xray.app.proxyman.command.GetQuicStatsRequest
-	36, // 36: xray.app.proxyman.command.HandlerService.GetConnections:input_type -> xray.app.proxyman.command.GetConnectionsRequest
-	40, // 37: xray.app.proxyman.command.HandlerService.CloseConnections:input_type -> xray.app.proxyman.command.CloseConnectionsRequest
-	13, // 38: xray.app.proxyman.command.HandlerService.AddOutbound:input_type -> xray.app.proxyman.command.AddOutboundRequest
-	15, // 39: xray.app.proxyman.command.HandlerService.RemoveOutbound:input_type -> xray.app.proxyman.command.RemoveOutboundRequest
-	17, // 40: xray.app.proxyman.command.HandlerService.AlterOutbound:input_type -> xray.app.proxyman.command.AlterOutboundRequest
-	19, // 41: xray.app.proxyman.command.HandlerService.ListOutbounds:input_type -> xray.app.proxyman.command.ListOutboundsRequest
-	3,  // 42: xray.app.proxyman.command.HandlerService.AddInbound:output_type -> xray.app.proxyman.command.AddInboundResponse
-	5,  // 43: xray.app.proxyman.command.HandlerService.RemoveInbound:output_type -> xray.app.proxyman.command.RemoveInboundResponse
-	7,  // 44: xray.app.proxyman.command.HandlerService.AlterInbound:output_type -> xray.app.proxyman.command.AlterInboundResponse
-	9,  // 45: xray.app.proxyman.command.HandlerService.ListInbounds:output_type -> xray.app.proxyman.command.ListInboundsResponse
-	11, // 46: xray.app.proxyman.command.HandlerService.GetInboundUsers:output_type -> xray.app.proxyman.command.GetInboundUserResponse
-	12, // 47: xray.app.proxyman.command.HandlerService.GetInboundUsersCount:output_type -> xray.app.proxyman.command.GetInboundUsersCountResponse
-	25, // 48: xray.app.proxyman.command.HandlerService.GetInboundMuxStats:output_type -> xray.app.proxyman.command.GetInboundMuxStatsResponse
-	34, // 49: xray.app.proxyman.command.HandlerService.GetQuicStats:output_type -> xray.app.proxyman.command.GetQuicStatsResponse
-	39, // 50: xray.app.proxyman.command.HandlerService.GetConnections:output_type -> xray.app.proxyman.command.GetConnectionsResponse
-	42, // 51: xray.app.proxyman.command.HandlerService.CloseConnections:output_type -> xray.app.proxyman.command.CloseConnectionsResponse
-	14, // 52: xray.app.proxyman.command.HandlerService.AddOutbound:output_type -> xray.app.proxyman.command.AddOutboundResponse
-	16, // 53: xray.app.proxyman.command.HandlerService.RemoveOutbound:output_type -> xray.app.proxyman.command.RemoveOutboundResponse
-	18, // 54: xray.app.proxyman.command.HandlerService.AlterOutbound:output_type -> xray.app.proxyman.command.AlterOutboundResponse
-	20, // 55: xray.app.proxyman.command.HandlerService.ListOutbounds:output_type -> xray.app.proxyman.command.ListOutboundsResponse
-	42, // [42:56] is the sub-list for method output_type
-	28, // [28:42] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	53, // 22: xray.app.proxyman.command.ConnectionUser.route_identity:type_name -> xray.common.protocol.UserRouteIdentity
+	38, // 23: xray.app.proxyman.command.ConnectionCloseState.users:type_name -> xray.app.proxyman.command.ConnectionClosingUser
+	35, // 24: xray.app.proxyman.command.InboundConnections.counts:type_name -> xray.app.proxyman.command.ConnectionCounts
+	48, // 25: xray.app.proxyman.command.InboundConnections.sing_mux_protocols:type_name -> xray.app.proxyman.command.InboundConnections.SingMuxProtocolsEntry
+	37, // 26: xray.app.proxyman.command.InboundConnections.users:type_name -> xray.app.proxyman.command.ConnectionUser
+	39, // 27: xray.app.proxyman.command.InboundConnections.close_state:type_name -> xray.app.proxyman.command.ConnectionCloseState
+	40, // 28: xray.app.proxyman.command.GetConnectionsResponse.inbounds:type_name -> xray.app.proxyman.command.InboundConnections
+	35, // 29: xray.app.proxyman.command.InboundClosed.closed:type_name -> xray.app.proxyman.command.ConnectionCounts
+	43, // 30: xray.app.proxyman.command.CloseConnectionsResponse.inbounds:type_name -> xray.app.proxyman.command.InboundClosed
+	2,  // 31: xray.app.proxyman.command.HandlerService.AddInbound:input_type -> xray.app.proxyman.command.AddInboundRequest
+	4,  // 32: xray.app.proxyman.command.HandlerService.RemoveInbound:input_type -> xray.app.proxyman.command.RemoveInboundRequest
+	6,  // 33: xray.app.proxyman.command.HandlerService.AlterInbound:input_type -> xray.app.proxyman.command.AlterInboundRequest
+	8,  // 34: xray.app.proxyman.command.HandlerService.ListInbounds:input_type -> xray.app.proxyman.command.ListInboundsRequest
+	10, // 35: xray.app.proxyman.command.HandlerService.GetInboundUsers:input_type -> xray.app.proxyman.command.GetInboundUserRequest
+	10, // 36: xray.app.proxyman.command.HandlerService.GetInboundUsersCount:input_type -> xray.app.proxyman.command.GetInboundUserRequest
+	21, // 37: xray.app.proxyman.command.HandlerService.GetInboundMuxStats:input_type -> xray.app.proxyman.command.GetInboundMuxStatsRequest
+	26, // 38: xray.app.proxyman.command.HandlerService.GetQuicStats:input_type -> xray.app.proxyman.command.GetQuicStatsRequest
+	36, // 39: xray.app.proxyman.command.HandlerService.GetConnections:input_type -> xray.app.proxyman.command.GetConnectionsRequest
+	42, // 40: xray.app.proxyman.command.HandlerService.CloseConnections:input_type -> xray.app.proxyman.command.CloseConnectionsRequest
+	13, // 41: xray.app.proxyman.command.HandlerService.AddOutbound:input_type -> xray.app.proxyman.command.AddOutboundRequest
+	15, // 42: xray.app.proxyman.command.HandlerService.RemoveOutbound:input_type -> xray.app.proxyman.command.RemoveOutboundRequest
+	17, // 43: xray.app.proxyman.command.HandlerService.AlterOutbound:input_type -> xray.app.proxyman.command.AlterOutboundRequest
+	19, // 44: xray.app.proxyman.command.HandlerService.ListOutbounds:input_type -> xray.app.proxyman.command.ListOutboundsRequest
+	3,  // 45: xray.app.proxyman.command.HandlerService.AddInbound:output_type -> xray.app.proxyman.command.AddInboundResponse
+	5,  // 46: xray.app.proxyman.command.HandlerService.RemoveInbound:output_type -> xray.app.proxyman.command.RemoveInboundResponse
+	7,  // 47: xray.app.proxyman.command.HandlerService.AlterInbound:output_type -> xray.app.proxyman.command.AlterInboundResponse
+	9,  // 48: xray.app.proxyman.command.HandlerService.ListInbounds:output_type -> xray.app.proxyman.command.ListInboundsResponse
+	11, // 49: xray.app.proxyman.command.HandlerService.GetInboundUsers:output_type -> xray.app.proxyman.command.GetInboundUserResponse
+	12, // 50: xray.app.proxyman.command.HandlerService.GetInboundUsersCount:output_type -> xray.app.proxyman.command.GetInboundUsersCountResponse
+	25, // 51: xray.app.proxyman.command.HandlerService.GetInboundMuxStats:output_type -> xray.app.proxyman.command.GetInboundMuxStatsResponse
+	34, // 52: xray.app.proxyman.command.HandlerService.GetQuicStats:output_type -> xray.app.proxyman.command.GetQuicStatsResponse
+	41, // 53: xray.app.proxyman.command.HandlerService.GetConnections:output_type -> xray.app.proxyman.command.GetConnectionsResponse
+	44, // 54: xray.app.proxyman.command.HandlerService.CloseConnections:output_type -> xray.app.proxyman.command.CloseConnectionsResponse
+	14, // 55: xray.app.proxyman.command.HandlerService.AddOutbound:output_type -> xray.app.proxyman.command.AddOutboundResponse
+	16, // 56: xray.app.proxyman.command.HandlerService.RemoveOutbound:output_type -> xray.app.proxyman.command.RemoveOutboundResponse
+	18, // 57: xray.app.proxyman.command.HandlerService.AlterOutbound:output_type -> xray.app.proxyman.command.AlterOutboundResponse
+	20, // 58: xray.app.proxyman.command.HandlerService.ListOutbounds:output_type -> xray.app.proxyman.command.ListOutboundsResponse
+	45, // [45:59] is the sub-list for method output_type
+	31, // [31:45] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_app_proxyman_command_command_proto_init() }
@@ -3012,7 +3204,7 @@ func file_app_proxyman_command_command_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_proxyman_command_command_proto_rawDesc), len(file_app_proxyman_command_command_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   47,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

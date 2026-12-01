@@ -16,6 +16,12 @@ func (r *Reader) ReadMultiBuffer() (buf.MultiBuffer, error) {
 	return r.pipe.ReadMultiBuffer()
 }
 
+// ReadMultiBufferDone cancels this reader without closing the shared pipe.
+// A later reader can resume it after the caller has joined this read loop.
+func (r *Reader) ReadMultiBufferDone(done <-chan struct{}) (buf.MultiBuffer, error) {
+	return r.pipe.ReadMultiBufferDone(done)
+}
+
 // ReadMultiBufferTimeout reads content from a pipe within the given duration, or returns buf.ErrTimeout otherwise.
 func (r *Reader) ReadMultiBufferTimeout(d time.Duration) (buf.MultiBuffer, error) {
 	return r.pipe.ReadMultiBufferTimeout(d)

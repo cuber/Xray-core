@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "identities": [
+    {"raw":"alice","status":"plain","expression":"landing:auto","match":false},
+    {"raw":"bob@Example.com","status":"plain","expression":"landing:example.com","match":true},
+    {"raw":"alice;note@example.com","status":"plain","expression":"landing:example.com","match":true},
+    {"raw":"alice;mode=us","status":"plain","expression":"attr:mode=us","match":false},
+    {"raw":"","status":"plain","expression":"landing:auto","match":false},
+    {"raw":"Alice@example.com@landing-a;bypass=finance,google;mode=us","status":"valid","expression":"landing:landing-a;attr:bypass=google;attr:mode=us","match":true},
+    {"raw":"Alice@example.com@landing-a;bypass=finance,google;mode=us","status":"valid","expression":"attr:bypass=finance;attr:bypass=google","match":true},
+    {"raw":"alice@landing-a;bypass=google","status":"valid","expression":"attr:bypass=finance;attr:bypass=google","match":false},
+    {"raw":"alice@landing-a;a=1;a-b=1;a0=1","status":"valid","expression":"attr:a=1;attr:a-b=1;attr:a0=1","match":true},
+    {"raw":"alice@landing-a;a-b=1;a0=1;a=1","status":"noncanonical","expression":"landing:landing-a","match":false},
+    {"raw":"alice@landing-a;mode=us;bypass=google","status":"noncanonical","expression":"landing:landing-a","match":false},
+    {"raw":"alice@Landing-a;mode=us","status":"noncanonical","expression":"landing:landing-a","match":false},
+    {"raw":"alice@landing-a;mode=US","status":"noncanonical","expression":"landing:landing-a","match":false},
+    {"raw":"alice@landing-a;mode=us;mode=us","status":"noncanonical","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;bypass=google,google","status":"noncanonical","expression":"attr:bypass=google","match":false},
+    {"raw":"alice@landing-a;bypass=google,finance","status":"noncanonical","expression":"attr:bypass=google","match":false},
+    {"raw":"alice@landing-a; mode=us","status":"noncanonical","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;","status":"invalid_syntax","expression":"landing:landing-a","match":false},
+    {"raw":"alice@;mode=us","status":"invalid_syntax","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;mode=","status":"invalid_syntax","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;mode=us,","status":"invalid_syntax","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;mode=us=hk","status":"invalid_syntax","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;mode","status":"invalid_syntax","expression":"attr:mode=us","match":false},
+    {"raw":"alice@landing-a;mode=u_s","status":"invalid_syntax","expression":"attr:mode=us","match":false},
+    {"raw":"@auto;mode=us","status":"valid","expression":"landing:auto;attr:mode=us","match":true},
+    {"raw":" alice@landing-a;mode=us","status":"valid","expression":"attr:mode=us","match":true},
+    {"raw":"alice@landing-a;x=other","status":"valid","expression":"attr:mode=us","match":false}
+  ],
+  "invalid_expressions": [
+    "landing:", "attr:", "attr:mode=", "attr:mode=us,uk", "attr:Mode=us",
+    "attr:mode=us;landing:auto", "landing:auto;landing:auto", "landing:a;landing:b",
+    "attr:b=1;attr:a=1", "attr:a=1;attr:a=1", "attr:mode=us;",
+    "landing:auto;regexp:.*", "landing:auto;domain:auto", "attr:mode=us;unknown:x"
+  ]
+}

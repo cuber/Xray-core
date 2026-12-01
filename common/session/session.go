@@ -34,6 +34,11 @@ func ExportIDToError(ctx context.Context) errors.ExportOption {
 }
 
 // Inbound is the metadata of an inbound connection.
+type DispatchLifecycle interface {
+	BeginDispatch() bool
+	EndDispatch()
+}
+
 type Inbound struct {
 	// Source address of the inbound connection.
 	Source net.Destination
@@ -56,6 +61,9 @@ type Inbound struct {
 	// CanSpliceCopy is a property for this connection
 	// 1 = can, 2 = after processing protocol info should be able to, 3 = cannot
 	CanSpliceCopy int
+	// DispatchLifecycle fences and joins children of this accepted connection.
+	DispatchLifecycle DispatchLifecycle
+	LifecycleEpoch    *LifecycleEpoch
 }
 
 // Outbound is the metadata of an outbound connection.

@@ -17,6 +17,7 @@ import (
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
 	http_proto "github.com/xtls/xray-core/common/protocol/http"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/common/task"
 	"github.com/xtls/xray-core/core"
@@ -35,6 +36,11 @@ type Server struct {
 
 // NewServer creates a new HTTP inbound handler.
 func NewServer(ctx context.Context, config *ServerConfig) (*Server, error) {
+	for name := range config.Accounts {
+		if err := userroute.Validate(name); err != nil {
+			return nil, errors.New("invalid HTTP account identity").Base(err)
+		}
+	}
 	v := core.MustFromContext(ctx)
 	s := &Server{
 		config:        config,

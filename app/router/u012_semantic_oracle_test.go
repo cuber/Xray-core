@@ -34,6 +34,7 @@ func (c semanticContext) GetTargetDomain() string  { return c.domain }
 func (c semanticContext) GetTargetIPs() []xnet.IP  { return c.ips }
 func (c semanticContext) GetNetwork() xnet.Network { return xnet.Network_TCP }
 func (c semanticContext) GetSkipDNSResolve() bool  { return true }
+func (c semanticContext) GetUser() string          { return "" }
 
 // This interpreter never calls geodata parsers, matchers, registries or router
 // conditions. DAT decoding uses the generic protobuf decoder, not loadSite.

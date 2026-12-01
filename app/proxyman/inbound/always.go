@@ -46,6 +46,8 @@ func getStatCounter(v *core.Instance, tag string) (stats.Counter, stats.Counter)
 }
 
 type AlwaysOnInboundHandler struct {
+	instanceID     string
+	epoch          *session.LifecycleEpoch
 	proxyConfig    interface{}
 	receiverConfig *proxyman.ReceiverConfig
 	proxy          proxy.Inbound
@@ -58,6 +60,7 @@ type AlwaysOnInboundHandler struct {
 }
 
 func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *proxyman.ReceiverConfig, proxyConfig interface{}) (*AlwaysOnInboundHandler, error) {
+	epoch := new(session.LifecycleEpoch)
 	address := receiverConfig.Listen.AsAddress()
 	if address == nil {
 		address = net.AnyIP
@@ -93,8 +96,11 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 	if err != nil {
 		return nil, errors.New("failed to parse stream config").Base(err)
 	}
+	if mss.QuicStats != nil {
+		mss.QuicStats.LifecycleEpoch = epoch
+	}
 
-	newCtx := session.ContextWithInbound(ctx, &session.Inbound{Tag: tag, Source: src})
+	newCtx := session.ContextWithInbound(ctx, &session.Inbound{Tag: tag, Source: src, LifecycleEpoch: epoch})
 	newCtx = session.ContextWithContent(newCtx, &session.Content{SniffingRequest: sniffingRequest})
 	newCtx = session.ContextWithStreamSettings(newCtx, mss)
 
@@ -108,6 +114,8 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 	}
 
 	h := &AlwaysOnInboundHandler{
+		instanceID:     session.NewLifecycleID(),
+		epoch:          epoch,
 		receiverConfig: receiverConfig,
 		proxyConfig:    proxyConfig,
 		proxy:          p,
@@ -135,6 +143,7 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 			errors.LogDebug(ctx, "creating unix domain socket worker on ", address)
 
 			worker := &dsWorker{
+				ownership:       streamOwnership{epoch: epoch},
 				address:         address,
 				proxy:           p,
 				stream:          mss,
@@ -156,6 +165,7 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 						errors.LogDebug(ctx, "creating stream worker on ", address, ":", port)
 
 						worker := &tcpWorker{
+							ownership:       streamOwnership{epoch: epoch},
 							address:         address,
 							port:            net.Port(port),
 							proxy:           p,
@@ -226,6 +236,9 @@ func (h *AlwaysOnInboundHandler) Close() error {
 			}
 		}
 		errs = append(errs, common.Close(h.proxy))
+		for _, close := range mux.StopXUDP(h.epoch) {
+			close()
+		}
 		if h.mux != nil {
 			errs = append(errs, h.mux.Close())
 		}

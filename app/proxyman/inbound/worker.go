@@ -38,8 +38,14 @@ type worker interface {
 }
 
 type acceptedConnection struct {
-	conn   stat.Connection
-	cancel context.CancelFunc
+	conn          stat.Connection
+	cancel        context.CancelFunc
+	owner         *streamOwnership
+	children      uint32
+	retiring      bool
+	retired       bool
+	closeFinished bool
+	finished      bool
 
 	// Core spec026 R1: what the connection carries, its user's email once bound, and whether a
 	// CloseConnections call has claimed it.
@@ -69,6 +75,10 @@ func kindOf(conn stat.Connection) connKind {
 
 // bind records the entry's user once; later emails are ignored.
 func (e *acceptedConnection) bind(email string) {
+	if e.owner != nil {
+		e.owner.epoch.BeginMutation()
+		defer e.owner.epoch.EndMutation()
+	}
 	if email != "" {
 		e.email.CompareAndSwap(nil, &email)
 	}
@@ -85,7 +95,9 @@ func (e *acceptedConnection) user() string {
 // context on the goroutine that wrote it, and marks a carrier before it forwards (Core spec026 R1).
 type boundDispatcher struct {
 	routing.Dispatcher
-	entry *acceptedConnection
+	entry     *acceptedConnection
+	manager   proxy.UserManager
+	validated atomic.Bool
 }
 
 // carrierDispatcher is an inbound's mux.Server.
@@ -93,13 +105,16 @@ type carrierDispatcher interface {
 	Carrier(net.Destination) mux.Carrier
 }
 
-func (d *boundDispatcher) observe(ctx context.Context, dest net.Destination) {
-	if d.entry.email.Load() != nil {
-		return
+func (d *boundDispatcher) observe(ctx context.Context, dest net.Destination) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if d.entry.closing.Load() {
+		return context.Canceled
 	}
 	inbound := session.InboundFromContext(ctx)
 	if inbound == nil || inbound.User == nil || inbound.User.Email == "" {
-		return
+		return nil
 	}
 	if c, ok := d.Dispatcher.(carrierDispatcher); ok {
 		if carrier := c.Carrier(dest); carrier != mux.NoCarrier {
@@ -107,21 +122,43 @@ func (d *boundDispatcher) observe(ctx context.Context, dest net.Destination) {
 		}
 	}
 	d.entry.bind(inbound.User.Email)
+	if !d.validated.Load() && d.manager != nil {
+		current := d.manager.GetUser(ctx, d.entry.user())
+		if current == nil || current.Email != d.entry.user() {
+			d.entry.cancel()
+			abortOrClose(d.entry.conn)()
+			return errors.New("authenticated identity was revoked").Base(routing.ErrRouteDropped)
+		}
+		d.validated.Store(true)
+	}
+	if d.entry.closing.Load() {
+		return context.Canceled
+	}
+	return ctx.Err()
 }
 
 func (d *boundDispatcher) Dispatch(ctx context.Context, dest net.Destination) (*transport.Link, error) {
-	d.observe(ctx, dest)
+	if err := d.observe(ctx, dest); err != nil {
+		return nil, err
+	}
 	return d.Dispatcher.Dispatch(ctx, dest)
 }
 
 func (d *boundDispatcher) DispatchLink(ctx context.Context, dest net.Destination, link *transport.Link) error {
-	d.observe(ctx, dest)
+	if err := d.observe(ctx, dest); err != nil {
+		if link != nil {
+			common.Interrupt(link.Reader)
+			common.Interrupt(link.Writer)
+		}
+		return err
+	}
 	return d.Dispatcher.DispatchLink(ctx, dest, link)
 }
 
 // streamOwnership serializes publication, not socket I/O or callback execution.
 // Entries use pointer identity: a Connection implementation need not be comparable.
 type streamOwnership struct {
+	epoch     *session.LifecycleEpoch
 	mu        sync.Mutex
 	closed    bool
 	started   bool
@@ -181,8 +218,9 @@ func (s *streamOwnership) publish(hub internet.Listener) bool {
 }
 
 func (s *streamOwnership) accept(parent context.Context, conn stat.Connection) (context.Context, *acceptedConnection) {
+	s.epoch.BeginMutation()
 	ctx, cancel := context.WithCancel(parent)
-	entry := &acceptedConnection{conn: conn, cancel: cancel, kind: kindOf(conn)}
+	entry := &acceptedConnection{conn: conn, cancel: cancel, kind: kindOf(conn), owner: s}
 	// A Hy2 stream or UDP session carries its user from the connection's authentication.
 	if u, ok := conn.(interface{ User() *protocol.MemoryUser }); ok {
 		if user := u.User(); user != nil {
@@ -192,6 +230,7 @@ func (s *streamOwnership) accept(parent context.Context, conn stat.Connection) (
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
+		s.epoch.EndMutation()
 		cancel()
 		conn.Close()
 		return nil, nil
@@ -202,16 +241,69 @@ func (s *streamOwnership) accept(parent context.Context, conn stat.Connection) (
 	s.active[entry] = struct{}{}
 	s.running.Add(1)
 	s.mu.Unlock()
+	s.epoch.EndMutation()
 	return ctx, entry
 }
 
 func (s *streamOwnership) retire(entry *acceptedConnection) {
+	s.epoch.BeginMutation()
+	s.mu.Lock()
+	entry.retiring = true
+	s.mu.Unlock()
+	s.epoch.EndMutation()
 	entry.cancel()
 	entry.conn.Close()
+	s.epoch.BeginMutation()
+	defer s.epoch.EndMutation()
 	s.mu.Lock()
-	delete(s.active, entry)
+	entry.retired = true
+	s.finishLocked(entry)
 	s.mu.Unlock()
+}
+
+func (s *streamOwnership) finishLocked(entry *acceptedConnection) {
+	if entry.finished || !entry.retired || entry.children != 0 || entry.closing.Load() && !entry.closeFinished {
+		return
+	}
+	entry.finished = true
+	delete(s.active, entry)
 	s.running.Done()
+}
+
+func (s *streamOwnership) closedEntry(entry *acceptedConnection) {
+	s.epoch.BeginMutation()
+	defer s.epoch.EndMutation()
+	s.mu.Lock()
+	entry.closeFinished = true
+	s.finishLocked(entry)
+	s.mu.Unlock()
+}
+
+func (e *acceptedConnection) BeginDispatch() bool {
+	if e.owner == nil {
+		return !e.closing.Load()
+	}
+	e.owner.epoch.BeginMutation()
+	defer e.owner.epoch.EndMutation()
+	e.owner.mu.Lock()
+	defer e.owner.mu.Unlock()
+	if e.retiring || e.retired || e.closing.Load() || e.owner.closed {
+		return false
+	}
+	e.children++
+	return true
+}
+
+func (e *acceptedConnection) EndDispatch() {
+	if e.owner == nil {
+		return
+	}
+	e.owner.epoch.BeginMutation()
+	defer e.owner.epoch.EndMutation()
+	e.owner.mu.Lock()
+	e.children--
+	e.owner.finishLocked(e)
+	e.owner.mu.Unlock()
 }
 
 // entries copies the live entries; their fields are read after the lock.
@@ -228,6 +320,8 @@ func (s *streamOwnership) entries() []*acceptedConnection {
 // claim marks the bound entries whose user matches as closing and returns them; an entry already
 // claimed by another call is left to it.
 func (s *streamOwnership) claim(match func(email string) bool) []*acceptedConnection {
+	s.epoch.BeginMutation()
+	defer s.epoch.EndMutation()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var claimed []*acceptedConnection
@@ -253,16 +347,19 @@ func (s *streamOwnership) stop() error {
 	}
 	s.closed = true
 	s.closeDone = make(chan struct{})
-	connections, hub := s.active, s.hub
-	s.active = nil
+	connections := make([]*acceptedConnection, 0, len(s.active))
+	for entry := range s.active {
+		connections = append(connections, entry)
+	}
+	hub := s.hub
 	s.mu.Unlock()
 	defer close(s.closeDone)
 
 	// Cancel every request before closing any potentially blocking resource.
-	for entry := range connections {
+	for _, entry := range connections {
 		entry.cancel()
 	}
-	for entry := range connections {
+	for _, entry := range connections {
 		entry.conn.Close()
 	}
 	var errs []interface{}
@@ -326,7 +423,9 @@ func (w *tcpWorker) callback(conn stat.Connection) {
 	}
 	go func() {
 		defer w.ownership.retire(entry)
-		w.process(ctx, conn, &boundDispatcher{Dispatcher: w.dispatcher, entry: entry})
+		bound := &boundDispatcher{Dispatcher: w.dispatcher, entry: entry}
+		bound.manager, _ = w.proxy.(proxy.UserManager)
+		w.process(ctx, conn, bound)
 	}()
 }
 
@@ -374,6 +473,10 @@ func (w *tcpWorker) process(ctx context.Context, conn stat.Connection, dispatche
 		Tag:     w.tag,
 		Conn:    conn,
 	})
+	if bound, ok := dispatcher.(*boundDispatcher); ok {
+		session.InboundFromContext(ctx).DispatchLifecycle = bound.entry
+		session.InboundFromContext(ctx).LifecycleEpoch = w.ownership.epoch
+	}
 
 	content := new(session.Content)
 	content.SniffingRequest = w.sniffingRequest
@@ -768,11 +871,17 @@ func (w *dsWorker) callback(conn stat.Connection) {
 	}
 	go func() {
 		defer w.ownership.retire(entry)
-		w.process(ctx, conn)
+		bound := &boundDispatcher{Dispatcher: w.dispatcher, entry: entry}
+		bound.manager, _ = w.proxy.(proxy.UserManager)
+		w.processWithDispatcher(ctx, conn, bound)
 	}()
 }
 
 func (w *dsWorker) process(ctx context.Context, conn stat.Connection) {
+	w.processWithDispatcher(ctx, conn, w.dispatcher)
+}
+
+func (w *dsWorker) processWithDispatcher(ctx context.Context, conn stat.Connection, dispatcher routing.Dispatcher) {
 	sid := session.NewID()
 	ctx = c.ContextWithID(ctx, sid)
 
@@ -790,12 +899,16 @@ func (w *dsWorker) process(ctx context.Context, conn stat.Connection) {
 		Tag:     w.tag,
 		Conn:    conn,
 	})
+	if bound, ok := dispatcher.(*boundDispatcher); ok {
+		session.InboundFromContext(ctx).DispatchLifecycle = bound.entry
+		session.InboundFromContext(ctx).LifecycleEpoch = w.ownership.epoch
+	}
 
 	content := new(session.Content)
 	content.SniffingRequest = w.sniffingRequest
 	ctx = session.ContextWithContent(ctx, content)
 
-	if err := w.proxy.Process(ctx, net.Network_UNIX, conn, w.dispatcher); err != nil {
+	if err := w.proxy.Process(ctx, net.Network_UNIX, conn, dispatcher); err != nil {
 		errors.LogInfoInner(ctx, err, "connection ends")
 	}
 }

@@ -1,16 +1,23 @@
 package account
 
 import (
+	"fmt"
 	"sync"
 
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 )
 
 func (a *Account) AsAccount() (protocol.Account, error) {
+	for _, email := range a.Relay {
+		if userroute.IsStructured(email) {
+			return nil, fmt.Errorf("hysteria: structured relay identities are unsupported")
+		}
+	}
 	var VR net.Port
 	if id, err := uuid.Parse(a.Auth); err == nil {
 		VR = net.PortFromBytes(id[6:8])

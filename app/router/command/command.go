@@ -17,6 +17,7 @@ import (
 type routingServer struct {
 	router       routing.Router
 	routingStats stats.Channel
+	instanceID   string
 }
 
 func (s *routingServer) GetBalancerInfo(ctx context.Context, request *GetBalancerInfoRequest) (*GetBalancerInfoResponse, error) {
@@ -232,6 +233,9 @@ func (s *routingServer) RemoveRule(ctx context.Context, request *RemoveRuleReque
 }
 
 func (s *routingServer) ListRule(ctx context.Context, request *ListRuleRequest) (*ListRuleResponse, error) {
+	if p, ok := s.router.(userMatcherProvider); ok {
+		return listUserMatcherRules(p.UserMatchers(), s.instanceID), nil
+	}
 	if bo, ok := s.router.(routing.Router); ok {
 		response := &ListRuleResponse{}
 		for _, v := range bo.ListRule() {
@@ -316,6 +320,7 @@ type service struct {
 func (s *service) Register(server *grpc.Server) {
 	common.Must(s.v.RequireFeatures(func(router routing.Router, stats stats.Manager) {
 		rs := NewRoutingServer(router, nil)
+		rs.(*routingServer).instanceID = s.v.ControlInstanceID()
 		RegisterRoutingServiceServer(server, rs)
 
 		// For compatibility purposes

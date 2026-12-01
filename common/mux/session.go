@@ -2,8 +2,6 @@ package mux
 
 import (
 	"context"
-	"io"
-	"runtime"
 	"sync"
 	"time"
 
@@ -12,8 +10,8 @@ import (
 	"github.com/xtls/xray-core/common/errors"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/common/signal/done"
-	"github.com/xtls/xray-core/transport/pipe"
 )
 
 type SessionManager struct {
@@ -164,6 +162,7 @@ type Session struct {
 	transferType protocol.TransferType
 	closed       bool
 	done         *done.Instance
+	readDone     chan struct{}
 	XUDP         *XUDP
 }
 
@@ -185,19 +184,16 @@ func (s *Session) Close(locked bool) error {
 		common.Interrupt(s.input)
 		common.Close(s.output)
 	} else {
-		// Stop existing handle(), then trigger writer.Close().
-		// Note that s.output may be dispatcher.SizeStatWriter.
-		s.input.(*pipe.Reader).ReturnAnError(io.EOF)
-		runtime.Gosched()
-		// If the error set by ReturnAnError still exists, clear it.
-		s.input.(*pipe.Reader).Recover()
+		// Only this response reader stops; the retained pipe stays reusable.
+		s.XUDP.epoch.BeginMutation()
 		XUDPManager.Lock()
-		if s.XUDP.Status == Active {
+		if s.XUDP.Mux == s && s.XUDP.Status == Active && !s.XUDP.closing {
 			s.XUDP.Expire = time.Now().Add(time.Minute)
 			s.XUDP.Status = Expiring
 			errors.LogDebug(context.Background(), "XUDP put ", s.XUDP.GlobalID)
 		}
 		XUDPManager.Unlock()
+		s.XUDP.epoch.EndMutation()
 	}
 	s.parent.Remove(locked, s.ID)
 	return nil
@@ -222,11 +218,42 @@ type XUDP struct {
 	Status   uint64
 	Expire   time.Time
 	Mux      *Session
+
+	// Protected by XUDPManager; ownership survives carrier detachment.
+	user          string
+	ownerKey      string
+	inbound       string
+	epoch         *session.LifecycleEpoch
+	initializers  uint32
+	handles       uint32
+	closing       bool
+	closeStarted  bool
+	closeFinished bool
 }
 
 func (x *XUDP) Interrupt() {
-	common.Interrupt(x.Mux.input)
-	common.Close(x.Mux.output)
+	x.epoch.BeginMutation()
+	XUDPManager.Lock()
+	if x.closeStarted {
+		XUDPManager.Unlock()
+		x.epoch.EndMutation()
+		return
+	}
+	x.closeStarted = true
+	x.closing = true
+	s := x.Mux
+	XUDPManager.Unlock()
+	x.epoch.EndMutation()
+	if s != nil {
+		common.Interrupt(s.input)
+		common.Close(s.output)
+	}
+	x.epoch.BeginMutation()
+	XUDPManager.Lock()
+	x.closeFinished = true
+	x.retireLocked()
+	XUDPManager.Unlock()
+	x.epoch.EndMutation()
 }
 
 var XUDPManager struct {
@@ -241,14 +268,19 @@ func init() {
 			time.Sleep(time.Minute)
 			now := time.Now()
 			XUDPManager.Lock()
-			for id, x := range XUDPManager.Map {
-				if x.Status == Expiring && now.After(x.Expire) {
-					x.Interrupt()
-					delete(XUDPManager.Map, id)
-					errors.LogDebug(context.Background(), "XUDP del ", id)
+			var expired []*XUDP
+			for _, x := range XUDPManager.Map {
+				if !x.closing && x.Status == Expiring && now.After(x.Expire) {
+					x.epoch.BeginMutation()
+					x.closing = true
+					x.epoch.EndMutation()
+					expired = append(expired, x)
 				}
 			}
 			XUDPManager.Unlock()
+			for _, x := range expired {
+				x.Interrupt()
+			}
 		}
 	}()
 }

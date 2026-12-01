@@ -67,6 +67,10 @@ func TestConnsCommand(t *testing.T) {
 	}
 
 	// an older Core
+	out.Reset()
+	if err := runConns(context.Background(), &out, client, &handlerService.GetConnectionsRequest{UserRows: true, IncludeClosingUsers: true}); err != nil || !strings.Contains(out.String(), "closing-users unavailable") {
+		t.Fatalf("missing additive fields fabricated completion: %v %s", err, out.String())
+	}
 	older := quicStatsClient(t, &olderCore{})
 	if err := runConns(context.Background(), &out, older, &handlerService.GetConnectionsRequest{}); err == nil || !strings.Contains(err.Error(), "before spec026") {
 		t.Errorf("older Core: %v", err)

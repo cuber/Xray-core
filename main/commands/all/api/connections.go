@@ -47,6 +47,10 @@ Arguments:
 	-users
 		Also list each user with a live object.
 
+	-closing-users
+		Include current per-user closing obligations; requires -users. Unavailable
+		or truncated state is not evidence that an identity has fully retired.
+
 	-user <email>
 		With -users, only this user; repeatable.
 
@@ -107,13 +111,14 @@ Example:
 func executeConns(cmd *base.Command, args []string) {
 	setSharedFlags(cmd)
 	userRows := cmd.Flag.Bool("users", false, "")
+	closingUsers := cmd.Flag.Bool("closing-users", false, "")
 	var users emailList
 	cmd.Flag.Var(&users, "user", "")
 	cmd.Flag.Parse(args)
 
 	conn, ctx, close := dialAPIServer()
 	defer close()
-	request := &handlerService.GetConnectionsRequest{Tags: cmd.Flag.Args(), UserRows: *userRows, Users: users}
+	request := &handlerService.GetConnectionsRequest{Tags: cmd.Flag.Args(), UserRows: *userRows, Users: users, IncludeClosingUsers: *closingUsers}
 	if err := runConns(ctx, os.Stdout, handlerService.NewHandlerServiceClient(conn), request); err != nil {
 		base.Fatalf("%s", err)
 	}
@@ -162,6 +167,19 @@ func runConns(ctx context.Context, w io.Writer, client handlerService.HandlerSer
 		}
 		if in.Truncated {
 			fmt.Fprintf(w, "    (more users not listed)\n")
+		}
+		if request.IncludeClosingUsers {
+			state := in.CloseState
+			if state == nil || !state.Available || resp.InstanceId == "" || in.InboundInstanceId == "" {
+				fmt.Fprintln(w, "    closing-users unavailable")
+				continue
+			}
+			for _, user := range state.Users {
+				fmt.Fprintf(w, "    closing %s  objects %d\n", user.User, user.Objects)
+			}
+			if state.Truncated {
+				fmt.Fprintln(w, "    (more closing users not listed)")
+			}
 		}
 	}
 	return nil

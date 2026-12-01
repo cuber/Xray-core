@@ -1,5 +1,15 @@
 # Promotion Review: User Route Attributes
 
+## Promotion Outcome
+
+On 2026-12-01 the operator approved promotion ("很好，转正吧"). The authoritative
+documents moved from Core `draft/008-user-route-attributes/` to
+`spec/028-user-route-attributes/`; draft008 is reserved, not reused or duplicated.
+Spec028 is Approved with implementation unstarted. Earlier draft verdicts,
+checklists, source hashes and verification evidence below retain their historical
+meaning; they do not describe the current approval state. No runtime changes,
+commit, push, build or deployment were made by this promotion.
+
 - Date: 2026-12-01.
 - Scope: integrate the attribute worktree's documentation into the current development
   line and assess whether Core draft008 is ready to become an implementation spec.
@@ -10,6 +20,10 @@
   in UA-6 need a contract revision. The absence of implementation or new-feature test
   results is not itself a reason to refuse an Approved implementation specification.
   Keep the document in `draft/` for now; this review does not implement the remedies.
+
+This verdict and the original checklist below apply to `38fcaf9c`, not the follow-up
+revision. The [follow-up readiness review](#follow-up-readiness-review) records the
+design resolutions; original findings and baseline evidence remain historical facts.
 
 ## Integration Provenance
 
@@ -194,3 +208,54 @@ These verify current matching, binding, pending/count semantics and admission
 failure behavior. They do not exercise the unimplemented attributes, compensation
 or proposed revocation fixes. No full Core suite, candidate build, remote acceptance,
 production activation or push was performed for this documentation-only integration.
+
+## Follow-Up Readiness Review
+
+The operator next requested completing the draft to promotion standards. This
+follow-up revises the authoritative design, not just its status label. The documents
+remain Draft; no runtime implementation, build, service change, commit or push is
+included in this follow-up request.
+
+| Finding / preparation item | Design resolution | Validation ownership |
+|---|---|---|
+| PR-01 partial compensation | [C2](contracts.md#c2-producer-replacement-state-machine): per-slot durable transitions, remove acknowledged new before old restore, bounded inverse work, single writer; unknown in-flight outcomes remain visible without blind replay | V-034/040/041, T011 consumer adoption |
+| PR-02 binding race | [C3](contracts.md#c3-binding-and-close-linearization): publish before revalidate; close observes publication or validation observes removal; child/XUDP initialization fenced and joined | V-021/022/033/042, T007/T008 |
+| PR-03 pending false positive | [C4](contracts.md#c4-per-user-closing-observation): current per-user closing obligations until callback and retirement, coherent live/closing snapshots, no operation-history cache | V-035/036/037, T009/T010 |
+| Unicode / VMess | [C1](contracts.md#c1-canonical-identity-and-collision-key): exact Go lowercase profile; preserve raw structured VMess principal, legacy generator unchanged | V-038/039, T002/T004 |
+| Same-tag handler replacement | Core and handler instance IDs prevent empty replacement registries from acknowledging old work | V-037, T009/T010 |
+| Lua / loaded rule truth | [C5](contracts.md#c5-proposed-additive-rpc-shapes): explicit route engine and one immutable rules generation; generated typed policy requires builtin engine | V-028/043, T005/T010 |
+| Bounds and performance | Fixed numeric V1 limits and <=5% legacy/unused CPU / zero extra common-path allocations; implementation choices measured, not guessed | P01-P09, T003/T006/T012 |
+| Ownership / rollout | [C6](contracts.md#c6-consumer-boundaries-and-rollback): dated Core-only consumer implementation non-goals, independently owned adoption gates and supported-Core identity rollback | V-023/024/044, T011/T014 |
+| Implementation readiness | [plan](plan.md), [tasks](tasks.md), [checklist](checklists/requirements.md); 42 active V cases, 9 P workloads; no implementation box checked | T001-T014 remain unstarted |
+
+The revised design has no remaining blocking **semantic choice** from this review.
+It can be promoted as an implementation specification after explicit promotion:
+allocate the then-next Core spec ID, move once and update links. This is not an
+Implemented status or proof that revocation is already correct in code. Consumer
+implementation, runtime tests, candidate builds, external gates and rollout remain
+separate work with the scope/authorization boundaries stated in the plan.
+
+Important accepted failure boundary: existing AddUser/RemoveUser offer no exactly-once
+mutation fence. On an ambiguous still-in-flight mutation, automatic completion cannot
+be guaranteed; the safe outcome is visible reconciling/unknown, not an inverse write
+based only on a user-list snapshot. A future fence API is explicitly outside this
+feature. This is a defined failure mode, not a hidden promise that it always heals.
+
+The follow-up validates documentation structure, links, schema slot inventory,
+requirement/case/task coverage and unchanged runtime source. It does not rerun the
+unimplemented V/P feature matrix or replace the six original baseline results above.
+
+Follow-up checks performed against this document set:
+
+- 10 documents, 118 local links and 14 anchors: no missing paths/anchors or unmatched fences.
+- 42 active V cases, 9 P workloads and 14 unchecked implementation tasks: mapped;
+  dependency graph has no missing task or cycle; UA-1..UA-6 all covered.
+- 10 proposed additive field slots in current existing messages: unoccupied at the
+  inspected source. This is a schema inventory, not protobuf generation/compilation.
+- `git diff --check`: clean. All changed/untracked files are Markdown under this
+  draft or its two Core indexes; runtime source remains unchanged.
+
+The first local documentation-check attempt used an unavailable old-Ruby method;
+the first coverage scan did not expand slash-shortened IDs such as V-002/003. The
+checker was corrected for this environment/notation and rerun; no missing test was
+declared implemented to satisfy those checks.

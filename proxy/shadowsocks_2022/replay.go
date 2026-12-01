@@ -9,6 +9,7 @@ import (
 
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/common/signal"
 	"github.com/xtls/xray-core/common/utils"
 	"github.com/xtls/xray-core/transport"
@@ -94,15 +95,18 @@ type ServerUDPSession struct {
 	serverHeaderBlock cipher.Block
 	serverChaCha      cipher.AEAD
 
-	manager      *UDPSessionManager
-	link         atomic.Pointer[transport.Link]
-	timer        *signal.ActivityTimer
-	currentConn  atomic.Pointer[udpClientConn]
-	closed       bool
-	expiry       *time.Timer
-	cancel       context.CancelFunc
-	done         chan struct{}
-	initializing chan struct{}
+	manager         *UDPSessionManager
+	link            atomic.Pointer[transport.Link]
+	timer           *signal.ActivityTimer
+	currentConn     atomic.Pointer[udpClientConn]
+	closed          bool
+	expiry          *time.Timer
+	cancel          context.CancelFunc
+	done            chan struct{}
+	initializing    chan struct{}
+	children        uint32
+	closeFinished   bool
+	responseRunning bool
 }
 
 type udpClientConn struct{ conn stat.Connection }
@@ -144,9 +148,11 @@ func (s *ServerUDPSession) AddPacketID(packetID uint64) {
 
 type UDPSessionManager struct {
 	sync.Mutex
-	sessions *utils.TypedSyncMap[uint64, *ServerUDPSession]
-	timeout  time.Duration
-	closed   bool
+	sessions     *utils.TypedSyncMap[uint64, *ServerUDPSession]
+	timeout      time.Duration
+	closed       bool
+	epoch        *session.LifecycleEpoch
+	validateUser func(*protocol.MemoryUser) bool
 }
 
 func NewUDPSessionManager(timeout time.Duration) *UDPSessionManager {
@@ -171,7 +177,9 @@ func (m *UDPSessionManager) GetOrCreate(sessionID uint64) *ServerUDPSession {
 		SessionID: sessionID,
 		manager:   m,
 	}
+	m.epoch.BeginMutation()
 	m.sessions.Store(sessionID, s)
+	m.epoch.EndMutation()
 	s.touch(m.timeout)
 
 	return s
@@ -179,9 +187,15 @@ func (m *UDPSessionManager) GetOrCreate(sessionID uint64) *ServerUDPSession {
 
 func (m *UDPSessionManager) Close() error {
 	m.Lock()
-	defer m.Unlock()
+	m.epoch.BeginMutation()
 	m.closed = true
-	m.sessions.Range(func(_ uint64, s *ServerUDPSession) bool { s.Close(); return true })
+	var sessions []*ServerUDPSession
+	m.sessions.Range(func(_ uint64, s *ServerUDPSession) bool { sessions = append(sessions, s); return true })
+	m.epoch.EndMutation()
+	m.Unlock()
+	for _, s := range sessions {
+		s.Close()
+	}
 	return nil
 }
 
@@ -219,7 +233,13 @@ func (m *UDPSessionManager) EncodeServerPacket(method *CipherMethod, psk []byte,
 // Serializing publication also makes replay check-and-add atomic across transports.
 func (m *UDPSessionManager) authenticate(id uint64, user *protocol.MemoryUser, decode func(*ServerUDPSession) (DecodedUDPPacket, error)) (DecodedUDPPacket, *ServerUDPSession, error) {
 	m.Lock()
-	defer m.Unlock()
+	var revoked *ServerUDPSession
+	defer func() {
+		m.Unlock()
+		if revoked != nil {
+			revoked.Close()
+		}
+	}()
 	if m.closed {
 		return DecodedUDPPacket{}, nil, ErrInvalidRequest
 	}
@@ -238,7 +258,13 @@ func (m *UDPSessionManager) authenticate(id uint64, user *protocol.MemoryUser, d
 		return DecodedUDPPacket{}, nil, err
 	}
 	if !exists {
+		m.epoch.BeginMutation()
 		m.sessions.Store(id, s)
+		m.epoch.EndMutation()
+	}
+	if user != nil && m.validateUser != nil && !m.validateUser(user) {
+		revoked = s
+		return DecodedUDPPacket{}, nil, ErrInvalidRequest
 	}
 	s.touch(m.timeout)
 	return p, s, nil

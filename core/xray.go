@@ -9,6 +9,7 @@ import (
 	"github.com/xtls/xray-core/common/errors"
 	"github.com/xtls/xray-core/common/platform"
 	"github.com/xtls/xray-core/common/serial"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/features"
 	"github.com/xtls/xray-core/features/dns"
 	"github.com/xtls/xray-core/features/dns/localdns"
@@ -80,6 +81,7 @@ func (r *resolution) callbackResolution(allFeatures []features.Feature) error {
 
 // Instance combines all Xray features.
 type Instance struct {
+	controlID                  string
 	statusLock                 sync.Mutex
 	features                   []features.Feature
 	pendingResolutions         []resolution
@@ -171,7 +173,7 @@ func OptionalFeatures(ctx context.Context, callback interface{}) error {
 // The instance is not started at this point.
 // To ensure Xray instance works properly, the config must contain one Dispatcher, one InboundHandlerManager and one OutboundHandlerManager. Other features are optional.
 func New(config *Config) (*Instance, error) {
-	server := &Instance{ctx: context.Background()}
+	server := &Instance{ctx: context.Background(), controlID: session.NewLifecycleID()}
 
 	done, err := initInstanceWithConfig(config, server)
 	if done {
@@ -182,7 +184,7 @@ func New(config *Config) (*Instance, error) {
 }
 
 func NewWithContext(ctx context.Context, config *Config) (*Instance, error) {
-	server := &Instance{ctx: ctx}
+	server := &Instance{ctx: ctx, controlID: session.NewLifecycleID()}
 
 	done, err := initInstanceWithConfig(config, server)
 	if done {

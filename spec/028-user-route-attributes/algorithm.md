@@ -1,13 +1,16 @@
 # Structured User Matching: Algorithm And Cost
 
-Status: **Draft**, 2026-11-27; revised 2026-12-01. Parent: [spec.md](spec.md). This is a
-proposed algorithm, not an implementation or a measured performance claim. No runtime
-code, build, candidate or deployment is authorized by this document.
+Status: **Implementing**, 2026-12-01. Parent: [spec.md](spec.md). This document is
+the algorithm/cost contract; [implementation.md](implementation.md) records the
+selected integration, actual measurements and remaining qualification. The user
+approved local implementation/candidate builds, not production activation.
 
 ## 1. Inspected Architecture
 
 Baseline: `9ae56d46eac35d7733e3939b449d3fda58d6edb3`, re-checked and audited 2026-12-01 at
 `03c68d16`.
+The architecture inventory below describes that frozen pre-implementation source,
+not a claim that the candidate still reparses each rule.
 
 - `app/router/condition.go`: `UserMatcher` has independent exact-user/domain maps
   and legacy regexes; `ConditionChan` ANDs rule fields. Currently each domain-user
@@ -181,8 +184,10 @@ paths, not only `infra/conf` JSON rendering:
   `proxy/shadowsocks_2022/inbound_relay.go` (each `RelayDestination.Email`) must validate
   configured identities in their constructors.
 - `proxy/vmess/inbound/inbound.go` `GetOrGenerateUser` must validate `email` before
-  constructing a `MemoryUser` and must not turn a non-canonical uppercase reserved-shape
-  suffix into a valid one by `strings.ToLower`.
+  lookup or constructing a `MemoryUser`. Canonical structured identities keep raw
+  principal/identity bytes; only the cache key uses `strings.ToLower`. An error-returning
+  private generator rejects malformed input without mutating either manager; compatibility
+  wrappers return no user on failure. Legacy generated-user casing remains unchanged.
 - Copies of already admitted Hy2 VR identities need no second parse.
 
 Static invalid new identities/expressions make `run -test` and startup fail before
@@ -304,9 +309,20 @@ published rule to a user's frame is allowed.
   variants at the small group counts actually expected and near compiler limits.
   Preserve the old domain map path in both experiments; record any CPU benefit,
   allocation/stack impact and changed internal signatures in the decision log.
+- Include the new connection admission/revocation barriers in P09, separate from
+  route-parser complexity: initial binds, pre-bound Hy2 children, Mux/XUDP publication,
+  and close/read activity at increasing admitted-account counts. Existing Hy2
+  `GetByEmail` scans accounts; do not hide that cost in an O(1) claim or multiply it
+  per routing rule. Prefer existing account indexes/lifecycle ownership over a second
+  global identity cache. Any index change needs its own Add/Remove/rollback/race tests.
 - Do not add pooling, a mutable global cache, perfect hashing, generated machine
   code or a replacement routing engine preemptively. Any extra optimization needs
   measured benefit, ownership/cleanup tests and the same semantic/complexity oracle.
 
 See [tests.md](tests.md) for deterministic operation-count gates and reproducible
-benchmarks. No measured throughput/allocation improvement is claimed by this draft.
+benchmarks. No measured throughput/allocation improvement is claimed by this specification.
+Connection binding/child fencing and coherent per-user closing snapshots follow
+[contracts C3-C4](contracts.md#c3-binding-and-close-linearization); these are not
+properties a fast string parser can establish. Shared parser placement is planned
+under an independent `common/protocol/userroute` package so admission/router/control
+users reuse grammar without introducing an import cycle or changing public contexts.

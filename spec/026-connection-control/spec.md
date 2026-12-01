@@ -1,6 +1,9 @@
 # Feature Specification: Connection Control
 
 - Feature ID: 026-connection-control
+- Additive successor: [spec028](../028-user-route-attributes/contracts.md#c4-per-user-closing-observation)
+  retains current per-user closing obligations and instance identities. Repeated
+  `CloseConnections.pending == 0` alone is not a revocation-completion proof.
 - Created: 2026-11-10
 - Status: Approved 2026-11-10 (user: "做个 Core API，按用户断连接，Hy2 也能断；你用akile详细测试在搞负载情况下关闭是否会导致死锁，
   panic等稳定性问题，以及工作是否符合预期，如果没问题，就加到控制面，暴露到 portal 上，我可以手工点击一键清除连接"; "另外

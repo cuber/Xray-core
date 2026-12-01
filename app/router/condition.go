@@ -12,6 +12,7 @@ import (
 	"github.com/xtls/xray-core/common/errors"
 	"github.com/xtls/xray-core/common/geodata"
 	"github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/features/routing"
 	"github.com/xtls/xray-core/features/routing/dns"
 )
@@ -159,16 +160,43 @@ type UserMatcher struct {
 	user        map[string]struct{}
 	emailDomain map[string]struct{}
 	pattern     []*regexp.Regexp
+	groups      map[string][]userroute.Group
+	err         error
 }
 
 const userDomainPrefix = "domain:"
 
 func NewUserMatcher(users []string) *UserMatcher {
+	matcher, err := CompileUserMatcher(users)
+	if err != nil {
+		return &UserMatcher{err: err}
+	}
+	return matcher
+}
+
+// CompileUserMatcher is the checked configuration/API admission boundary.
+func CompileUserMatcher(users []string) (*UserMatcher, error) {
 	usersCopy := make(map[string]struct{}, len(users))
 	emailDomainsCopy := make(map[string]struct{})
 	patternsCopy := make([]*regexp.Regexp, 0, len(users))
+	type clause struct {
+		expression string
+		group      userroute.Group
+	}
+	var clauses []clause
 	for _, user := range users {
 		if len(user) > 0 {
+			if userroute.IsTyped(user) {
+				if len(clauses) >= userroute.MaxAlternatives {
+					return nil, userroute.LimitExceeded.Err()
+				}
+				group, err := userroute.ParseGroup(user)
+				if err != nil {
+					return nil, err
+				}
+				clauses = append(clauses, clause{user, group})
+				continue
+			}
 			if len(user) > 7 && strings.HasPrefix(user, "regexp:") {
 				if re, err := regexp.Compile(user[7:]); err == nil {
 					patternsCopy = append(patternsCopy, re)
@@ -186,26 +214,102 @@ func NewUserMatcher(users []string) *UserMatcher {
 			usersCopy[user] = struct{}{}
 		}
 	}
+	var groups map[string][]userroute.Group
+	if len(clauses) > 0 {
+		groups = make(map[string][]userroute.Group)
+		slices.SortFunc(clauses, func(a, b clause) int { return strings.Compare(a.expression, b.expression) })
+		for i, clause := range clauses {
+			if i > 0 && clause.expression == clauses[i-1].expression {
+				continue
+			}
+			groups[clause.group.Landing] = append(groups[clause.group.Landing], clause.group)
+		}
+	}
 	return &UserMatcher{
 		user:        usersCopy,
 		emailDomain: emailDomainsCopy,
 		pattern:     patternsCopy,
-	}
+		groups:      groups,
+	}, nil
 }
 
 // Apply implements Condition.
 func (v *UserMatcher) Apply(ctx routing.Context) bool {
 	user := ctx.GetUser()
-	if len(user) == 0 {
+	if len(user) == 0 || v.err != nil {
+		return false
+	}
+	if userroute.IsStructured(user) {
+		return v.applyStructured(user)
+	}
+	return v.applyLegacy(&userEvaluation{raw: user})
+}
+
+type userEvaluation struct {
+	raw          string
+	landing      string
+	landingKnown bool
+}
+
+func (u *userEvaluation) legacyLanding() string {
+	if !u.landingKnown {
+		u.landingKnown = true
+		if at := strings.LastIndexByte(u.raw, '@'); at >= 0 {
+			u.landing = strings.ToLower(u.raw[at+1:])
+		}
+	}
+	return u.landing
+}
+
+func (v *UserMatcher) applyLegacy(u *userEvaluation) bool {
+	user := u.raw
+	if user == "" || v.err != nil {
 		return false
 	}
 	if _, found := v.user[user]; found {
 		return true
 	}
 	if len(v.emailDomain) > 0 {
-		if at := strings.LastIndexByte(user, '@'); at >= 0 {
-			emailDomain := user[at+1:]
-			if _, found := v.emailDomain[strings.ToLower(emailDomain)]; found {
+		if _, found := v.emailDomain[u.legacyLanding()]; found {
+			return true
+		}
+	}
+	if len(v.groups) > 0 {
+		if landing := u.legacyLanding(); landing != "" {
+			for _, group := range v.groups[landing] {
+				if len(group.Attributes) == 0 {
+					return true
+				}
+			}
+		}
+	}
+	for _, re := range v.pattern {
+		if re.MatchString(user) {
+			return true
+		}
+	}
+	return false
+}
+
+func (v *UserMatcher) applyStructured(user string) bool {
+	var view userroute.View
+	if view.Parse(user) != userroute.Valid {
+		return false
+	}
+	return v.applyView(user, &view)
+}
+
+func (v *UserMatcher) applyView(user string, view *userroute.View) bool {
+	if _, found := v.user[user]; found {
+		return true
+	}
+	landing := view.Landing()
+	if _, found := v.emailDomain[landing]; found {
+		return true
+	}
+	for _, key := range [2]string{"", landing} {
+		for _, group := range v.groups[key] {
+			if group.Match(view) {
 				return true
 			}
 		}
@@ -216,6 +320,27 @@ func (v *UserMatcher) Apply(ctx routing.Context) bool {
 		}
 	}
 	return false
+}
+
+// applyUserView is private to the built-in router. It preserves the concrete DNS
+// context used by process/sniffing conditions and never wraps the stable Context.
+func applyUserView(condition Condition, ctx routing.Context, user *userEvaluation, view *userroute.View) bool {
+	switch c := condition.(type) {
+	case *UserMatcher:
+		if view == nil {
+			return c.applyLegacy(user)
+		}
+		return c.err == nil && c.applyView(user.raw, view)
+	case *ConditionChan:
+		for _, child := range *c {
+			if !applyUserView(child, ctx, user, view) {
+				return false
+			}
+		}
+		return true
+	default:
+		return condition.Apply(ctx)
+	}
 }
 
 type InboundTagMatcher struct {

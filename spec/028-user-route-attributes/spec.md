@@ -1,14 +1,18 @@
 # User Route Attributes
 
-- ID: Core draft008, in this repository's independent draft sequence.
+- ID: Core spec028, in this repository's independent spec sequence.
+- Origin: Core draft008, promoted 2026-12-01; draft008 remains reserved.
 - Date: 2026-11-26; design extended and audit revisions applied 2026-11-27; generic attribute
   scope, runtime attribute change (UA-6), canonical byte order and admission inventory revised
   2026-11-30; handshake-race revocation, UDS/XUDP/Hy2-relay runtime boundaries, `spec026` RPC
   invariants, dispatcher pre-stats defense and consumer sync invariants revised 2026-12-01.
-- Status: **Draft**. The operator authorized this documentation update, not runtime
-  implementation, configuration, build, deployment, commit or push. It is not an
-  implementation specification. [Algorithm](algorithm.md) and [verification](tests.md)
-  are part of this same draft, not implemented capabilities.
+- Status: **Implementing**, 2026-12-01 (operator: "开始实现吧"). The user also approved
+  local commits and isolated Darwin/Linux candidate builds after verification;
+  approved artifacts, production services and consumer pins remain unchanged, with no push
+  or deployment. [Algorithm](algorithm.md),
+  [contracts](contracts.md), [verification](tests.md), [plan](plan.md), [tasks](tasks.md)
+  and [requirements checklist](checklists/requirements.md) belong to this same specification;
+  none describes an implemented capability.
 - Inspected Core baseline: `9ae56d46eac35d7733e3939b449d3fda58d6edb3` (`app/router/condition.go`
   `NewUserMatcher` / `UserMatcher.Apply`, last changed in `be9f5afd`, the spec010 integration).
   Re-checked 2026-11-30 and audited 2026-12-01 at `03c68d16`: the only later commit changes
@@ -16,7 +20,7 @@
 - Owner: Core owns the identity grammar as routing reads it, the `user` matcher prefixes and
   the runtime revocation invariants required by UA-6. Consumers (Sidecar, Auth/Portal,
   xray-config) are listed under [Consumers](#consumers); each specifies its part in its own
-  repository when this draft is promoted.
+  repository when its consumer implementation is authorized.
 - Related contracts: [routing and balancing](../../spec/005-core-routing-balancing/spec.md),
   [user domain traffic](../../spec/006-user-domain-traffic/spec.md),
   [sing-mux inbound multiplexing](../../spec/013-sing-mux-inbound/spec.md),
@@ -24,8 +28,9 @@
   [connection control](../../spec/026-connection-control/spec.md).
 - All names and examples below are synthetic, not deployment inputs.
 - Mainline integration and promotion review: [2026-12-01 review](promotion-review-20261201.md).
-  The documentation is integrated; three UA-6 correctness gaps still block promotion
-  of this revision unchanged. No runtime implementation is claimed.
+  The documentation is integrated. The follow-up revision resolves PR-01 through PR-03
+  at the design level; current implementation progress is in [implementation.md](implementation.md). The promotion
+  assigns spec028 without changing the already allocated AnyTLS spec008.
 
 ## Problem And Current Boundary
 
@@ -45,7 +50,7 @@ The operator wants further per-user, server-side routing facts beside the landin
 identity is the only per-user fact routing sees, so the facts must travel in it.
 
 Core supports these facts **generically**. An attribute is any key with one or more values;
-Core knows no key names, enums or business meaning. The draft's scope is three parts:
+Core knows no key names, enums or business meaning. This specification's scope is three parts:
 
 1. the attribute identity: grammar, canonical form and admission (UA-1, UA-2);
 2. attribute routing: typed `landing:`/`attr:` matching and configuration order (UA-3, UA-4, UA-5);
@@ -64,6 +69,23 @@ Rejected encodings (discussion of 2026-11-26):
 | Base64/JSON, bit masks | Unreadable in logs, stats and dashboards; need a code registry; parsing cost is not the problem |
 | Structured per-user field (`protocol.User` tags) | Keeps the identity stable, but changes the user proto, the user-adding API and every inbound's account config; kept as the alternative if identity stability becomes a requirement |
 | Derived account per policy flag | Not needed for server-side flags. Distinct client-selectable modes on the same port may need stable derived credentials; mutable policy flags must not enter key derivation. That deployment policy is consumer-owned. |
+
+## User Scenarios And Success Criteria
+
+| Scenario | Priority | Independent acceptance |
+|---|---|---|
+| US-001: canonical identities and typed routing | P1 | Given legacy and structured accounts, when static/API admission and ordered rules run, exact labelled backends match the independent grammar oracle; malformed new input rejects without mutation or extra DNS/Stats side effects |
+| US-002: a runtime attribute edit | P1 | Given live TCP/UDS/Mux/Hy2/UDP objects, when changed slots are replaced and revoked, same-credential reconnects bind the new identity; completion requires no old live/closing objects; partial failures compensate or report unknown/pending without touching unchanged slots |
+| US-003: runtime truth and compatibility | P2 | Given started new and old gRPC servers, when clients inspect capability/rules/bound users/closing state, one loaded generation is reported and missing support is unavailable; no file-derived capability or desired-as-effective identity |
+
+| ID | Acceptance criterion |
+|---|---|
+| SC-001 | All active V cases and independent grammar/AND/OR oracle pass; zero panic, partial admission or stale rule publication |
+| SC-002 | Invalid reserved-shape input creates zero per-user Stats/OnlineMap keys and forwards no payload, including forced/default/script paths |
+| SC-003 | Deterministic removal/bind/child/close interleavings cannot pass C4 confirmation while an old object can forward or a closer is pending; conflicting/ambiguous/restarted edits never report complete |
+| SC-004 | P01-P09 pass their operation/allocation/whole-path budgets; no persistent user-keyed routing cache or extra hot global lock; all measured choices and regressions retained |
+| SC-005 | Actual gRPC default/active/old-instance cases pass, additive presence is explicit, no credentials in new fields and bounds hold |
+| SC-006 | Before any deployment, supported-platform builds, relevant full/race regressions and separately authorized Akile stability/chain/rollback acceptance pass at the same pinned source |
 
 ## UA-1 Identity Grammar
 
@@ -174,7 +196,7 @@ Inventory of identity sources outside `ToMemoryUser` (audited 2026-12-01 at `03c
 | SS-2022 relay inbound (`RelayDestination.Email`, built by `infra/conf/shadowsocks.go`, used in `inbound_relay.go`) | configured identity (or generated no-`@` `unnamed-destination-…`), not a copy | validate per destination in constructor |
 | SOCKS / HTTP account maps (`proxy/socks/server.go`, `proxy/http/server.go`) | configured login names | validate keys in `NewServer`; propagate SOCKS's nested `http.NewServer` error |
 | AnyTLS static users (`proxy/anytls/config.go` `Validate`, `proxy/anytls/server.go` `New`) | uses `ToMemoryUser`, but `server.go` `New` discards its error | propagate the `ToMemoryUser` error in `server.go` `New` as well as `Validate`, so direct protobuf construction cannot report a rejected identity as a missing email |
-| VMess dynamic generator (`proxy/vmess/inbound/inbound.go` `GetOrGenerateUser`) | constructs `MemoryUser{Email: strings.ToLower(email)}` directly without `ToMemoryUser` | validate before admission and do not silently repair a non-canonical reserved-shape email by lower-casing its suffix; VMess is not an attribute-rendering consumer |
+| VMess dynamic generator (`proxy/vmess/inbound/inbound.go` `GetOrGenerateUser`) | constructs `MemoryUser{Email: strings.ToLower(email)}` directly without `ToMemoryUser` | validate before lookup/admission; for accepted structured input preserve its entire raw identity and lowercase only the lookup key; invalid input returns no user/no mutation, with an error-returning private helper; legacy generation remains unchanged |
 | MASQUE (`proxy/masque/server.go`) | uses `ToMemoryUser` | covered |
 | tun, dokodemo, SOCKS/HTTP no-auth defaults, SS-2022 `unnamed-user-…` | empty email or generated no-`@` name | unchanged |
 
@@ -198,12 +220,17 @@ User managers differ in email case sensitivity across protocols:
   case mismatch in `DelByEmail` silently deletes nothing) and WireGuard (`GetUser` in
   `proxy/wireguard/server.go`) compare `Email` with exact `==`.
 
-Therefore: (1) producers enforce uniqueness across accounts **without regard to ASCII case**,
-so case-insensitive user managers and spec026 never collide two users; and (2) producers pass
+Therefore: (1) producers enforce uniqueness across account slots sharing an inbound
+using the same **Go `strings.ToLower` key**, including its Unicode mapping, as Core's
+case-insensitive managers and spec026. This is not ASCII-only folding, locale casing,
+Unicode normalization or full Unicode case folding. The capability reports its
+`identity_lower_profile` with the build's `unicode.Version`; producers use the same
+Go authority/shared vectors, not an unchecked JavaScript lowercasing substitute.
+The same principal on distinct inbounds is not a collision. (2) Producers pass
 the **exact byte-identical** admitted `Email` (preserving principal case and leading/trailing
 principal bytes) to `RemoveUser`, `GetInboundUsers`, `GetConnections` and `CloseConnections`.
 
-Proposed V1 bounds: suffix 512 bytes, landing 255, at most 8 distinct sorted keys,
+V1 acceptance bounds: suffix 512 bytes, landing 255, at most 8 distinct sorted keys,
 at most 16 distinct sorted values per key;
 keys 32 bytes, values 64. Repeated keys/values reject rather than deduplicate.
 The fact-array capacity `maxFacts = maxKeys * maxValuesPerKey = 128` is derived,
@@ -241,7 +268,7 @@ atom        = "landing:" landing / "attr:" key "=" value
 - `mode` names a policy mode; `landing` names the selected logical exit. Do not
   reuse `route` for the mode: existing consumer `route_id`, `routesync` and route
   catalogs already refer to the landing. These existing API/code names do not
-  change in this draft. A business registry may make `mode` single-valued and
+  change in this specification. A business registry may make `mode` single-valued and
   `bypass` multi-valued; Core remains a generic set matcher, without country enums,
   business cardinality or financial classifications.
 - A missing attribute makes its predicate **false**, not an error and not an
@@ -255,7 +282,7 @@ atom        = "landing:" landing / "attr:" key "=" value
   normalizing it. Reject empty atoms, unknown/mixed operators, conflicting landing atoms,
   invalid characters/limits and malformed assignments at config/API load (`RoutingRule.BuildCondition`);
   never drop just the bad atom.
-- Proposed compiler limits: 2048 bytes and 16 atoms per new alternative, 128 typed
+- V1 compiler limits: 2048 bytes and 16 atoms per new alternative, 128 typed
   alternatives per rule. Check raw bounds; do not remove duplicate atoms to make
   invalid input fit. OR-array ordering is not constrained; outer rule ordering
   remains significant. These limits do not cap old exact
@@ -280,7 +307,7 @@ condition field on `RoutingRule` (`user_email` included) as a condition that may
 
 New generation and new groups use no regexp, and do not fall back to regexp on a
 parse failure. Removing existing standalone regexp support is a separate migration,
-not authorized by this draft. Its cost is excluded from the new algorithm's bounds.
+not authorized by this specification. Its cost is excluded from the new algorithm's bounds.
 
 Compilation, request-scoped reuse candidates, bounded lookup, honest complexity bounds
 and allocation/CPU gates are specified in [algorithm.md](algorithm.md). This replaces
@@ -360,7 +387,7 @@ the entry node selects a different downstream identity.
 The former deployment section and verification IDs V-025/V-026 were moved on
 2026-11-27 to xray-config: entry policy/compatibility stays in draft012, while
 single-port migration is deferred separately in draft013. V-025 now maps to
-Config013 R01 (via reserved Config012 C01); V-026 maps to Config012 C02. This draft retains only
+Config013 R01 (via reserved Config012 C01); V-026 maps to Config012 C02. This specification retains only
 generic identity/matcher, runtime revocation, control-plane and compatibility requirements; it does
 not prescribe an operator's listeners, domain classes or exit topology.
 
@@ -376,12 +403,17 @@ user recheck, and SS-2022 `RemoveUser` keeps TCP connections by design (spec026)
 live objects bound to the old identity, TCP included, and the client reconnects with
 the new identity. No connection keeps the old attributes until it ends on its own.
 
-The producer runs this per-account sequence on each entry Core:
+The producer runs this per-account sequence on each entry Core. The detailed
+state machine, failure budgets, binding proof and RPC shapes in [contracts.md](contracts.md)
+are normative parts of UA-6, not optional implementation suggestions:
 
-1. **Validate and diff per slot.** Check the new canonical identity (UA-2) before touching
-   the old one. Compare each managed `(inboundTag, accountSlot)` individually: if an
-   identity is unchanged (including unchanged regional alias accounts under
-   `autoAliasRouting` on the same inbound), leave that account and its connections untouched.
+1. **Validate and diff per slot.** Check the whole desired plan before touching any
+   old account. Compare each managed `(inboundTag, accountSlot)` individually: if an
+   identity is unchanged (including `autoAliasRouting` regional slots), leave its
+   account and connections untouched. Serialize edits to the same managed account;
+   record Core/inbound instance IDs, exact old/new identities, original account
+   material and each slot's acknowledged/ambiguous transition in a recoverable
+   producer journal before the first mutation. No node-wide user deletion.
 2. **Replace.** For each changed account, call `RemoveUser(old)` with the **exact admitted
    `old` bytes**, then `AddUser(new)` with the same credential, on every inbound carrying
    that account. Do not batch-remove an entire fleet user list before adding replacements.
@@ -391,14 +423,26 @@ The producer runs this per-account sequence on each entry Core:
    - Authentication attempts in this gap fail, and the client retries them.
    - SS-2022 `RemoveUser` already closes the old identity's UDP sessions, and AnyTLS
      `RemoveUser` closes its live sessions.
-3. **Compensate.** If `AddUser(new)` fails on any inbound, immediately re-add `old` on the
-   inbounds where it was already removed, report the failure and close nothing for the
-   remaining unchanged inbounds. An attribute edit must never leave a user without an
-   admitted identity.
-4. **Close.** Once `AddUser(new)` has succeeded on every target inbound, call spec026
-   `CloseConnections(users: [old])` (passing exact `old`, never prefix-wildcarded or
-   trimmed). Require `pending == 0` across all `CloseConnectionsResponse.inbounds` (or bound
-   a follow-up poll if any close exceeded `closeBound`). It closes:
+3. **Compensate.** If replacement fails before all changed slots are admitted, stop
+   forward mutation. Reconcile actual `GetInboundUsers` on the same Core/inbound
+   instance; a read is not a fence for an ambiguous in-flight mutation. Until its
+   outcome is settled, retain `reconciling` without further writes. On a confirmed
+   slot owning this attempt's acknowledged `new`, remove `new`
+   **before** restoring `old` with its original credential; on a confirmed empty
+   slot restore `old`; a slot already owning the exact old account needs no write.
+   Never remove an unrelated/conflicting identity or blindly replay a timed-out add.
+   Restore changed slots in reverse order and report failure, even when compensation
+   succeeds. A second API/network failure leaves a visible `reconciling` state with
+   bounded retries, not a false success or an impossible guarantee of zero gap.
+   AnyTLS sessions and SS2 UDP sessions already closed by `RemoveUser` cannot be
+   resurrected. Unchanged slots remain untouched. New edits wait for reconciliation.
+4. **Close.** Once every changed slot is admitted as `new`, keep that state and call
+   spec026 `CloseConnections(users: [old], tags: [changed inbounds])` with exact raw
+   old identities. Group only identical old-identity/changed-tag pairs; do not union
+   different per-inbound identities into a user/tag cross product. A close timeout
+   does not roll back a successful account replacement;
+   it leaves the edit `revocation_pending`. The existing `pending` field describes
+   only the current call, not completion of earlier calls. The close covers:
    - bound stream entries on **both TCP (`tcpWorker`) and Unix domain socket (`dsWorker`)**
      listeners: SS-2022, VLESS, Trojan, AnyTLS, and Mux.Cool and sing-mux carriers together
      with their streams;
@@ -410,12 +454,17 @@ The producer runs this per-account sequence on each entry Core:
    - SS-2022 UDP sessions.
 
    Closing only after the new identity is admitted keeps the reconnect out of the gap.
-5. **Confirm.** Call `GetConnections(users: [old], user_rows: true)` (never omit
-   `user_rows: true`, without which `InboundConnections.users` is always empty). Every
-   inbound must show no `users` row for `old`, and `CloseConnections` must have completed
-   with `pending == 0` (because entries already marked `closing` move from `users` to
-   inbound-level `closing` in `inbound/connections.go`). Any residual or non-zero `pending`
-   is reported, not hidden.
+5. **Confirm.** Call `GetConnections(users: [old], user_rows: true,
+   include_closing_users: true, tags: [changed inbounds])`. On the same `instance_id`
+   and per-target `inbound_instance_id` used for replacement/close, every target must
+   report `close_state.available`, no truncation, no live row for `old` and no
+   non-zero `close_state.users` row for it.
+   The new per-user closing state remains until both the close callback and owned
+   object/child retirement finish. A missing unsupported field, another Core instance,
+   missing inbound or timed-out read means unknown/pending, never success. Do not use
+   repeated zero-selection closes or aggregate inbound `closing == 0` as a substitute.
+   Poll read-only under a 10-second attempt budget; retain/reconcile pending work
+   after that budget. Acknowledgement is per Core; there is no fleet-wide transaction.
 
 Core requirements for this sequence (audited 2026-12-01 against `03c68d16`):
 
@@ -429,16 +478,21 @@ Core requirements for this sequence (audited 2026-12-01 against `03c68d16`):
   just before `RemoveUser(old)` and remained `Unbound` during `CloseConnections([old])`
   would otherwise escape both `CloseConnections` and Step 5 `Confirm`, then bind `old` and
   stay open (including as a Mux.Cool carrier).
-  - Core fix: on a `proxy.UserManager` inbound, `boundDispatcher` verifies at first bind
-    that `um.GetUser(ctx, email) != nil` with exact `Email` equality (`um.GetUser(ctx, email).Email == email`,
-    mirroring `singMuxOptions` in `app/proxyman/inbound/always.go` plus exact-identity
-    verification in case-insensitive managers); if the identity was removed or replaced
-    since handshake lookup, `boundDispatcher` cancels/closes `entry` and refuses the
-    dispatch before any route pick or carrier creation.
-  - Hy2 fix: after `quicStats.SetUser(conn, user.Email)` in `AuthHTTP`, re-verify under
-    the validator/registration order that `validator.GetByEmail(user.Email) != nil`; if
-    `old` was removed concurrently, claim/close the QUIC connection instead of returning
-    `StatusAuthOK`.
+  - Core fix: publish the authenticated identity in its existing ownership registry
+    **before** revalidating exact current identity membership. A check before
+    publication alone is forbidden. If publication precedes the close snapshot,
+    that snapshot owns/cancels the entry; otherwise post-publication validation sees
+    the earlier removal and refuses dispatch. Claimed/cancelled entries cannot admit
+    new child work; ownership stays visible until started work is joined. Entry
+    admission and close use short local state transitions, never locks held across
+    route selection, network I/O or callbacks. Revalidation compares a single current
+    `GetUser` result's exact `Email`; it does not trust a lowercased key alone.
+  - Hy2 fix: publish `SetUser` then revalidate the current admitted account before
+    returning `StatusAuthOK` or starting UDP service, with the equivalent claim/
+    cancellation ordering. Already-bound Hy2 streams/UDP sessions also participate;
+    `entry.email != nil` is not a reason to skip the revocation barrier. VR copies
+    compare admitted identity, not pointer equality. [contracts.md](contracts.md)
+    enumerates both schedules and child/XUDP publication obligations.
 - **Include Unix-socket stream workers (`dsWorker`).** In `03c68d16`, `dsWorker`
   (`app/proxyman/inbound/worker.go`) passes raw `w.dispatcher` instead of `boundDispatcher`
   and `AlwaysOnInboundHandler.streamWorkers()` (`app/proxyman/inbound/connections.go`)
@@ -450,8 +504,8 @@ Core requirements for this sequence (audited 2026-12-01 against `03c68d16`):
   `app/proxyman/command/connections.go` currently calls `strings.TrimSpace` on requested
   `users`/`exclude_users`, whereas `UA-1` keeps principal bytes opaque. Core must not trim
   leading/trailing bytes from non-empty user filter entries in `GetConnections` /
-  `CloseConnections`. Matching remains ASCII case-insensitive (`strings.ToLower`), backed by
-  UA-2's case-insensitive uniqueness rule; neither the new identity nor unrelated users
+  `CloseConnections`. Matching keeps Go `strings.ToLower` semantics, backed by
+  UA-2's matching uniqueness profile; neither the new identity nor unrelated users
   (including a shared Hy2 relay owner) are ever closed.
 - **Mux.Cool `XUDP` ownership and eviction.** Global `XUDPManager` (`common/mux/server.go`)
   currently keeps detached `XUDP` sessions up to 60 seconds keyed only by 8-byte `GlobalID`,
@@ -459,7 +513,10 @@ Core requirements for this sequence (audited 2026-12-01 against `03c68d16`):
   old outbound link and bypassing updated attribute routing). Core must bind each `XUDP`
   entry to `(inboundTag, strings.ToLower(userEmail))`, refuse `GlobalID` reattachment across
   different inbounds or user identities, and close/delete matching `XUDP` sessions during
-  `CloseConnections`.
+  `CloseConnections`. Initializing as well as detached sessions carry ownership before
+  network dispatch; close claims them without an initializer publishing a replacement
+  after the snapshot. Existing XUDP locking only protects short state publication;
+  all dispatch/close I/O is outside it. No cross-user eviction to resolve an ID conflict.
 - **Hy2 relay boundary (spec024).** Mutable user attributes are rendered on direct client
   entry inbounds, **not** on trunk Hy2 relay identities. In `transport/internet/hysteria/hub.go`,
   `MemoryAccount.MayRelay` checks exact email strings at connection negotiation and
@@ -479,8 +536,10 @@ Core requirements for this sequence (audited 2026-12-01 against `03c68d16`):
   close is an explicit producer step.
 - **Capability.** The producer enables attribute rendering on an entry only when that
   Core advertises both UA matching and the UA-6 connection-revocation capability (spec026
-  `CloseConnections` plus UDS/handshake-bind/XUDP revocation). Without them an attribute
-  change could leak live or in-handshake carriers.
+  `CloseConnections` plus UDS/bind-barrier/XUDP revocation and per-user closing observation).
+  Capability version 1 is advertised only when all these requirements hold; individual
+  RPCs existing is insufficient. Unsupported inbound implementations report closing
+  observation unavailable and cannot be attribute-rendering targets.
 - **Stats.** Old raw Stats and domain-traffic keys stop growing and new ones start;
   principal aggregation is consumer-owned (V-023).
 
@@ -491,31 +550,32 @@ Remaining protocol non-goals (unchanged from spec026):
   Shadowsocks `udpWorker` is not an entry user-sync protocol.
 
 A landing-only change is also an identity change. Whether it adopts the same close step
-is the consumer's decision; this draft does not change today's landing-change behavior.
+is the consumer's decision; this specification does not change today's landing-change behavior.
 
 ## Control Plane
 
-- CP-1/CP-2/CP-4: propose read-only `RoutingService.GetUserMatcherInfo`, reporting
-  grammar version, delimiter/AND/OR support, limits, alias/legacy support, UA-6
-  revocation capability (handshake-bind check, UDS worker coverage, XUDP eviction) and
-  compiled structured-rule/group/atom counts from the active rule snapshot. No new API
-  service. `ListRule` keeps raw user entries and adds typed compiled groups/presence where
-  available. Do not infer successful compilation from the source JSON.
+- CP-1/CP-2/CP-4: proposed read-only `RoutingService.GetUserMatcherInfo` reports
+  grammar/revocation versions, strict admission, limits, lowercase profile, Core instance
+  and loaded compiled-rule counts. `ListRule` keeps raw entries and adds typed groups
+  from the same immutable generation. [C5](contracts.md#c5-proposed-additive-rpc-shapes)
+  fixes proposed additive field numbers and presence semantics. No new API service;
+  attribute nodes need existing `RoutingService` and `HandlerService`.
 - CP-2/CP-5: add an optional parsed identity to runtime user rows in spec026
   `GetConnections`: principal, landing, bounded attributes and parse status
   (`plain`, `valid`, `noncanonical`, `invalid_syntax`, `limit_exceeded`). These last
   statuses are for diagnostics/defensive evaluation, not normally admitted users.
-  When `InboundConnections.truncated` is true (`maxConnectionUserRows = 4096` on unfiltered
-  listings), consumers must not treat absence from a truncated full listing as proof that
-  an identity has zero connections; targeted `GetConnections(users: [old], user_rows: true)`
-  filters before truncation.
+  New opt-in `include_closing_users` adds separate per-user outstanding closing state,
+  not an interpretation of `pending` from another call. Core and inbound instance IDs
+  guard restart/handler replacement. Live/closing snapshots have no transition gap.
+  Filtering precedes independent 4096-row caps; truncated/unsupported snapshots cannot
+  prove completion. [C4](contracts.md#c4-per-user-closing-observation) defines lifecycle
+  retention and zero proof without unbounded close-operation history.
   Capability reports strict canonical admission explicitly. Use the same Core parser
   and the connection's bound user, not Auth's newer desired account. Original
   identity remains available; no password/key is added. RPC parsing is outside the
   traffic fast path and cannot share a mutable routing-decision frame.
-  The parsed principal is a syntactic prefix, not proof of a Portal account:
-  an unrendered email and a rendered plain username can have the same one-`@`
-  shape. Consumer rendering context remains necessary for Portal attribution.
+  Legacy `PLAIN` rows do not decompose a possibly ambiguous email into a Portal
+  principal/landing. Consumer rendering context remains necessary for attribution.
 - CP-6: unsupported RPC is `Unimplemented`; missing additive user fields mean
   unavailable, not an empty valid attribute set. A raw string alone proves no
   matcher capability. Sidecar checks capability and rechecks after reconnect;
@@ -527,7 +587,10 @@ is the consumer's decision; this draft does not change today's landing-change be
 - CP-8: Sidecar `/xray-debug.user_matcher` shows runtime support/limits/counts;
   connection users expose parsed identity and validity, or unavailable. Portal
   displays capability/effective identity separately from edited desired attributes.
-  Their own repository specs and rollout gates are required on promotion.
+  The 2026-12-01 Core-only scope explicitly defers their implementation, not the
+  activation gates. [C6](contracts.md#c6-consumer-boundaries-and-rollback) assigns
+  consumer-owned specs and tests before rendering attributes; no private policy or
+  sibling specification is duplicated or allocated here.
 
 ## Consumers
 
@@ -550,7 +613,8 @@ is the consumer's decision; this draft does not change today's landing-change be
     regional alias identities; never guess from `@` count or naive prefix matching.
   - Diffs `(inboundTag, accountSlot)` precisely in both `fullSync` and `deltaSync`: an
     attribute edit replaces and closes **only** the changed primary slot via the UA-6
-    5-step per-user sequence (with immediate Step 3 compensation on partial failure),
+    5-step per-user sequence (with journaled Step 3 compensation or visible unresolved
+    outcomes on partial failure),
     leaving unchanged regional alias accounts (`jp`/`sg`/`tr`/`tw`/`kr`) and their live
     connections untouched, and eliminating `fullSync`'s fleet-wide remove-all-then-add-all
     authentication gap.
@@ -609,7 +673,8 @@ and must measure.
   new landing buckets before choosing that index. The initial
   non-canonical runtime sorting/union proposal is superseded by D11: linear strict
   identity validation, no runtime sorting, then `A log F` membership queries.
-- D10 (2026-11-26): keep this a draft; implementation and deployment need separate authority.
+- D10 (2026-11-26, superseded for document status by D17): keep the then-current design
+  in draft; implementation and deployment need separate authority.
 - D11 (2026-11-27 clarification): generator/Sidecar emits canonical new identities
   and typed expressions; Core rejects non-canonical input at startup or runtime
   admission/update, never repairs it. Keep old plain identities compatible. A
@@ -629,18 +694,33 @@ and must measure.
 - D15 (2026-12-01 source audit): close the post-lookup/pre-bind handshake race in
   `boundDispatcher` and Hy2 `AuthHTTP`; extend spec026 tracking/closing to `dsWorker` (UDS);
   bind and evict Mux.Cool `XUDP` sessions by `(inboundTag, lower(email))`; forbid mutable
-  attributes on Hy2 `relay` targets; require `user_rows: true`, `pending == 0` and untrimmed
-  exact user filters in UA-6 `spec026` calls; run defensive reserved-shape checks before
+  attributes on Hy2 `relay` targets; require `user_rows: true`, per-user closing completion
+  on the same Core/inbound instance and untrimmed exact user filters in UA-6 `spec026`
+  calls (the original repeat-`pending == 0` proposal is superseded by D16); run defensive reserved-shape checks before
   `DefaultDispatcher` registers `Stats`/`OnlineMap` keys and before `Router.PickRoute` enters
   `r.script`; and require slot-accurate diffing in Sidecar so regional aliases are untouched.
 
-## Open Questions
+- D16 (2026-12-01 promotion preparation): C2 resolves partial replacement by acknowledged
+  inverse operations and a persistent unknown/reconciling state; actual-user reads are not
+  in-flight mutation fences. C3 requires publish-before-revalidate plus child ownership.
+  C4/C5 choose bounded current per-user closing state and Core/inbound instance IDs,
+  preserving the old `pending` meaning. V1 numeric limits are fixed as acceptance bounds;
+  Go Unicode lowercase profile and structured VMess raw-byte preservation are explicit.
+- D17 (2026-12-01): operator approved promotion ("很好，转正吧"). Move draft008 to
+  Core spec028 with Approved status; reserve draft008 and retain all UA/V/P identifiers,
+  historical evidence and task state. Implementation, consumer adoption and deployment
+  have not started as part of this documentation action.
 
-- Approval of the proposed numeric bounds and benchmark budgets after inventory.
-- Shared request parsing versus independent bounded scans, and the new landing
-  index, after P01/P05/P08 measurements. Correctness/admission is not optional.
-- Whether landing-only edits (`route_id` changes without attribute changes) also adopt the UA-6
-  `CloseConnections` step on consumer promotion (consumer-owned policy).
-- Final additive RPC field names/numbers and cross-repository spec allocation.
-- Full removal of standalone legacy regexp is deferred to an explicitly authorized
-  compatibility migration; it is not part of the new matcher implementation.
+## Remaining Gates, Not Unresolved Semantics
+
+- Shared request parsing and new landing indexing are measured implementation choices,
+  selected by T006/P01/P05/P08/P09 without weakening correctness or legacy compatibility.
+- The acceptance budget is zero additional common-path allocations and <=5% legacy/
+  configured-but-unused whole-path CPU regression with repeatable confidence evidence;
+  inconclusive/noisy measurements require more samples, not a declared pass.
+- Core promotion does not start Auth/Sidecar/Config implementation. Their own specs and
+  C2/C4 consumer adoption remain prerequisites for emitting any new identities (C6).
+- Landing-only revocation, business enums/defaults, legacy-regexp removal, user mutation
+  exactly-once/fence APIs and port retirement are explicit non-goals, not silent follow-on work.
+- Recheck proposed proto numbers against the actual implementation base before generation.
+  All task/validation evidence is pending; approval is not a feature-completion claim.

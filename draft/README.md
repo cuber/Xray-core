@@ -14,11 +14,13 @@ documents and record the mapping here; never keep two authoritative copies.
 | 005 | Promoted 2026-11-14; ID reserved | [spec027: thresholdLeastPing](../spec/027-threshold-least-ping/spec.md): a new balancer strategy with a required RTT limit, optional recoverRTT hysteresis, fallback weighed by its own result, degraded and explicit terminal outcomes, observation-driven decisions; implementation not started |
 | 006 | Draft / Deferred, 2026-11-23 | [Route-scoped PROXY protocol override](006-route-proxy-protocol/spec.md): current route/Freedom boundaries, optional typed per-dispatch Inherit/Disable/Force policy, concurrency/chain/Mux isolation, control plane and [verification plan](006-route-proxy-protocol/tests.md). No current active consumer need; no implementation or deployment authorized. |
 | 007 | Draft / Deferred, 2026-11-24 | [Egress-aware observatory tracking](007-egress-aware-observatory/spec.md): one physical Sidecar OB response, independently fresh per-business metadata gates on track, additive runtime visibility and [verification plan](007-egress-aware-observatory/tests.md). Current decision remains independent OB per business, without Core changes; producer policy belongs to Sidecar draft005. No implementation/build/deployment authorized. |
-| 008 | Draft, audit-revised 2026-12-01 | [Structured user route attributes](008-user-route-attributes/spec.md): explicit format discriminator, generic attributes with bare-token byte order, `landing:`/`attr:` AND/OR groups, strict canonical admission across all account constructors, UA-6 runtime revocation (closing the handshake-bind race, UDS workers and Mux.Cool `XUDP`), pre-Stats defensive checks and control-plane boundaries; [bounded `uint16` span parser and benchmark-gated reuse/indexing](008-user-route-attributes/algorithm.md), [functional/fuzz/complexity/allocation verification](008-user-route-attributes/tests.md). Entry policy/explicit forwarding belongs to xray-config draft012; port consolidation is separately deferred in Config draft013. Documentation only; no implementation/build/deployment authorized. |
+| 008 | Promoted to spec028, 2026-12-01; ID reserved | [Structured user route attributes](../spec/028-user-route-attributes/spec.md): canonical identity/matching, UA-6 runtime revocation and closing-state contracts; Implementing, local candidate only and qualification incomplete. Entry policy and port consolidation stay in Config draft012/draft013. |
 
-Draft008 was integrated into the development line on 2026-12-01. Its
-[promotion review](008-user-route-attributes/promotion-review-20261201.md) identifies
-three UA-6 correctness gaps to resolve before promotion; this is not an attribute implementation.
+Draft008 was integrated and then promoted on 2026-12-01. Its entire authoritative
+document set now lives in [spec028](../spec/028-user-route-attributes/spec.md);
+the [promotion review](../spec/028-user-route-attributes/promotion-review-20261201.md)
+preserves the findings, design resolutions and actual promotion outcome. Do not
+recreate a second authoritative copy under draft008. No feature was implemented by promotion.
 
 On 2026-10-05 the user explicitly assigned this proposal draft002 and requested
 its installation in the canonical Core repository, not a cache clone. The earlier

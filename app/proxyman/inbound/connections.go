@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/xtls/xray-core/common/mux"
+	"github.com/xtls/xray-core/proxy"
 	"github.com/xtls/xray-core/transport/internet"
 	"github.com/xtls/xray-core/transport/internet/stat"
 )
@@ -46,10 +47,65 @@ type UserConnections struct {
 
 // Connections is an inbound's report. Users is keyed by lowercased email.
 type Connections struct {
-	Counts  ConnectionCounts
-	Unbound uint64
-	Closing uint64
-	Users   map[string]*UserConnections
+	Counts              ConnectionCounts
+	Unbound             uint64
+	Closing             uint64
+	Users               map[string]*UserConnections
+	ClosingUsers        map[string]uint64
+	CloseStateAvailable bool
+}
+
+func (h *AlwaysOnInboundHandler) InboundInstanceID() string { return h.instanceID }
+
+// ConnectionsWithClosing joins registries only when no ownership transition
+// crossed the read. A busy or unsupported registry never implies zero work.
+func (h *AlwaysOnInboundHandler) ConnectionsWithClosing() Connections {
+	_, managed := h.proxy.(proxy.UserManager)
+	managed = managed && len(h.workers) > 0
+	for _, worker := range h.workers {
+		switch worker.(type) {
+		case *tcpWorker, *dsWorker, *udpWorker:
+		default:
+			managed = false
+		}
+		if _, rawUDP := worker.(*udpWorker); rawUDP {
+			if _, tracked := h.proxy.(userSessions); !tracked {
+				managed = false
+			}
+		}
+	}
+	for range 4 {
+		version, ready := h.epoch.SnapshotVersion()
+		if !ready {
+			continue
+		}
+		r := h.Connections()
+		r.ClosingUsers = make(map[string]uint64)
+		for _, owner := range h.streamOwners() {
+			for _, entry := range owner.entries() {
+				if entry.closing.Load() {
+					r.ClosingUsers[entry.user()]++
+				}
+			}
+		}
+		add := func(users map[string]uint64) {
+			for user, count := range users {
+				r.ClosingUsers[user] += count
+			}
+		}
+		if h.stream != nil {
+			add(h.stream.QuicStats.ClosingUsers())
+		}
+		if p, ok := h.proxy.(interface{ ClosingUserSessions() map[string]uint64 }); ok {
+			add(p.ClosingUserSessions())
+		}
+		add(mux.XUDPClosingUsers(h.epoch))
+		if h.epoch.Unchanged(version) {
+			r.CloseStateAvailable = managed
+			return r
+		}
+	}
+	return h.Connections()
 }
 
 func (r *Connections) user(email string) *ConnectionCounts {
@@ -68,11 +124,14 @@ type userSessions interface {
 	CloseUserSessions(match func(email string) bool) uint64
 }
 
-func (h *AlwaysOnInboundHandler) streamWorkers() []*tcpWorker {
-	var workers []*tcpWorker
+func (h *AlwaysOnInboundHandler) streamOwners() []*streamOwnership {
+	var workers []*streamOwnership
 	for _, w := range h.workers {
-		if tw, ok := w.(*tcpWorker); ok {
-			workers = append(workers, tw)
+		switch w := w.(type) {
+		case *tcpWorker:
+			workers = append(workers, &w.ownership)
+		case *dsWorker:
+			workers = append(workers, &w.ownership)
 		}
 	}
 	return workers
@@ -81,8 +140,8 @@ func (h *AlwaysOnInboundHandler) streamWorkers() []*tcpWorker {
 // Connections reports the inbound's live objects. Locks are held only to copy entries.
 func (h *AlwaysOnInboundHandler) Connections() Connections {
 	r := Connections{Users: make(map[string]*UserConnections)}
-	for _, w := range h.streamWorkers() {
-		for _, e := range w.ownership.entries() {
+	for _, owner := range h.streamOwners() {
+		for _, e := range owner.entries() {
 			if e.closing.Load() {
 				r.Closing++
 				continue
@@ -122,23 +181,30 @@ func (h *AlwaysOnInboundHandler) Connections() Connections {
 // concurrently outside every lock; those still running after bound are pending.
 func (h *AlwaysOnInboundHandler) CloseConnections(match func(email string) bool, bound time.Duration) (closed ConnectionCounts, pending uint64) {
 	var closers []func()
-	for _, w := range h.streamWorkers() {
-		for _, e := range w.ownership.claim(match) {
+	for _, owner := range h.streamOwners() {
+		for _, e := range owner.claim(match) {
 			closed.addEntry(e)
 			e.cancel()
-			closers = append(closers, abortOrClose(e.conn))
+			closers = append(closers, func() {
+				defer owner.closedEntry(e)
+				abortOrClose(e.conn)()
+			})
 		}
 	}
 	if h.stream != nil {
 		for _, c := range h.stream.QuicStats.Claim(match) {
 			closed.Hy2Connections++
 			qc := c.(internet.QuicCloser)
-			closers = append(closers, func() { qc.CloseByControl("closed by control plane") })
+			closers = append(closers, func() {
+				defer h.stream.QuicStats.CloseFinished(c)
+				qc.CloseByControl("closed by control plane")
+			})
 		}
 	}
 	if p, ok := h.proxy.(userSessions); ok {
 		closed.UDPSessions = p.CloseUserSessions(match)
 	}
+	closers = append(closers, mux.ClaimXUDPUsers(h.epoch, match)...)
 	return closed, closeBounded(closers, bound)
 }
 

@@ -9,6 +9,7 @@ package command
 import (
 	router "github.com/xtls/xray-core/app/router"
 	net "github.com/xtls/xray-core/common/net"
+	protocol "github.com/xtls/xray-core/common/protocol"
 	serial "github.com/xtls/xray-core/common/serial"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1463,6 +1464,7 @@ type ListRuleItem struct {
 	Tag           string                 `protobuf:"bytes,1,opt,name=tag,proto3" json:"tag,omitempty"`
 	RuleTag       string                 `protobuf:"bytes,2,opt,name=ruleTag,proto3" json:"ruleTag,omitempty"`
 	Rule          *router.RoutingRule    `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	UserMatcher   *CompiledUserMatcher   `protobuf:"bytes,4,opt,name=user_matcher,json=userMatcher,proto3" json:"user_matcher,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1518,11 +1520,20 @@ func (x *ListRuleItem) GetRule() *router.RoutingRule {
 	return nil
 }
 
+func (x *ListRuleItem) GetUserMatcher() *CompiledUserMatcher {
+	if x != nil {
+		return x.UserMatcher
+	}
+	return nil
+}
+
 type ListRuleResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Rules         []*ListRuleItem        `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Rules           []*ListRuleItem        `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	RulesGeneration uint64                 `protobuf:"varint,2,opt,name=rules_generation,json=rulesGeneration,proto3" json:"rules_generation,omitempty"`
+	InstanceId      string                 `protobuf:"bytes,3,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListRuleResponse) Reset() {
@@ -1562,6 +1573,408 @@ func (x *ListRuleResponse) GetRules() []*ListRuleItem {
 	return nil
 }
 
+func (x *ListRuleResponse) GetRulesGeneration() uint64 {
+	if x != nil {
+		return x.RulesGeneration
+	}
+	return 0
+}
+
+func (x *ListRuleResponse) GetInstanceId() string {
+	if x != nil {
+		return x.InstanceId
+	}
+	return ""
+}
+
+type UserMatcherGroup struct {
+	state         protoimpl.MessageState         `protogen:"open.v1"`
+	Landing       string                         `protobuf:"bytes,1,opt,name=landing,proto3" json:"landing,omitempty"`
+	Required      []*protocol.UserRouteAttribute `protobuf:"bytes,2,rep,name=required,proto3" json:"required,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserMatcherGroup) Reset() {
+	*x = UserMatcherGroup{}
+	mi := &file_app_router_command_command_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserMatcherGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserMatcherGroup) ProtoMessage() {}
+
+func (x *UserMatcherGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_command_command_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserMatcherGroup.ProtoReflect.Descriptor instead.
+func (*UserMatcherGroup) Descriptor() ([]byte, []int) {
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *UserMatcherGroup) GetLanding() string {
+	if x != nil {
+		return x.Landing
+	}
+	return ""
+}
+
+func (x *UserMatcherGroup) GetRequired() []*protocol.UserRouteAttribute {
+	if x != nil {
+		return x.Required
+	}
+	return nil
+}
+
+type CompiledUserMatcher struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	GrammarVersion uint32                 `protobuf:"varint,1,opt,name=grammar_version,json=grammarVersion,proto3" json:"grammar_version,omitempty"`
+	Groups         []*UserMatcherGroup    `protobuf:"bytes,2,rep,name=groups,proto3" json:"groups,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CompiledUserMatcher) Reset() {
+	*x = CompiledUserMatcher{}
+	mi := &file_app_router_command_command_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompiledUserMatcher) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompiledUserMatcher) ProtoMessage() {}
+
+func (x *CompiledUserMatcher) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_command_command_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompiledUserMatcher.ProtoReflect.Descriptor instead.
+func (*CompiledUserMatcher) Descriptor() ([]byte, []int) {
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CompiledUserMatcher) GetGrammarVersion() uint32 {
+	if x != nil {
+		return x.GrammarVersion
+	}
+	return 0
+}
+
+func (x *CompiledUserMatcher) GetGroups() []*UserMatcherGroup {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
+type UserMatcherLimits struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	SuffixBytes              uint32                 `protobuf:"varint,1,opt,name=suffix_bytes,json=suffixBytes,proto3" json:"suffix_bytes,omitempty"`
+	LandingBytes             uint32                 `protobuf:"varint,2,opt,name=landing_bytes,json=landingBytes,proto3" json:"landing_bytes,omitempty"`
+	Keys                     uint32                 `protobuf:"varint,3,opt,name=keys,proto3" json:"keys,omitempty"`
+	ValuesPerKey             uint32                 `protobuf:"varint,4,opt,name=values_per_key,json=valuesPerKey,proto3" json:"values_per_key,omitempty"`
+	KeyBytes                 uint32                 `protobuf:"varint,5,opt,name=key_bytes,json=keyBytes,proto3" json:"key_bytes,omitempty"`
+	ValueBytes               uint32                 `protobuf:"varint,6,opt,name=value_bytes,json=valueBytes,proto3" json:"value_bytes,omitempty"`
+	AlternativeBytes         uint32                 `protobuf:"varint,7,opt,name=alternative_bytes,json=alternativeBytes,proto3" json:"alternative_bytes,omitempty"`
+	AtomsPerAlternative      uint32                 `protobuf:"varint,8,opt,name=atoms_per_alternative,json=atomsPerAlternative,proto3" json:"atoms_per_alternative,omitempty"`
+	TypedAlternativesPerRule uint32                 `protobuf:"varint,9,opt,name=typed_alternatives_per_rule,json=typedAlternativesPerRule,proto3" json:"typed_alternatives_per_rule,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *UserMatcherLimits) Reset() {
+	*x = UserMatcherLimits{}
+	mi := &file_app_router_command_command_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserMatcherLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserMatcherLimits) ProtoMessage() {}
+
+func (x *UserMatcherLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_command_command_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserMatcherLimits.ProtoReflect.Descriptor instead.
+func (*UserMatcherLimits) Descriptor() ([]byte, []int) {
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UserMatcherLimits) GetSuffixBytes() uint32 {
+	if x != nil {
+		return x.SuffixBytes
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetLandingBytes() uint32 {
+	if x != nil {
+		return x.LandingBytes
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetKeys() uint32 {
+	if x != nil {
+		return x.Keys
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetValuesPerKey() uint32 {
+	if x != nil {
+		return x.ValuesPerKey
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetKeyBytes() uint32 {
+	if x != nil {
+		return x.KeyBytes
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetValueBytes() uint32 {
+	if x != nil {
+		return x.ValueBytes
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetAlternativeBytes() uint32 {
+	if x != nil {
+		return x.AlternativeBytes
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetAtomsPerAlternative() uint32 {
+	if x != nil {
+		return x.AtomsPerAlternative
+	}
+	return 0
+}
+
+func (x *UserMatcherLimits) GetTypedAlternativesPerRule() uint32 {
+	if x != nil {
+		return x.TypedAlternativesPerRule
+	}
+	return 0
+}
+
+type GetUserMatcherInfoRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUserMatcherInfoRequest) Reset() {
+	*x = GetUserMatcherInfoRequest{}
+	mi := &file_app_router_command_command_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserMatcherInfoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserMatcherInfoRequest) ProtoMessage() {}
+
+func (x *GetUserMatcherInfoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_command_command_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUserMatcherInfoRequest.ProtoReflect.Descriptor instead.
+func (*GetUserMatcherInfoRequest) Descriptor() ([]byte, []int) {
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{29}
+}
+
+type GetUserMatcherInfoResponse struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	GrammarVersion       uint32                 `protobuf:"varint,1,opt,name=grammar_version,json=grammarVersion,proto3" json:"grammar_version,omitempty"`
+	StrictAdmission      bool                   `protobuf:"varint,2,opt,name=strict_admission,json=strictAdmission,proto3" json:"strict_admission,omitempty"`
+	TypedAndOr           bool                   `protobuf:"varint,3,opt,name=typed_and_or,json=typedAndOr,proto3" json:"typed_and_or,omitempty"`
+	LegacyDomainAlias    bool                   `protobuf:"varint,4,opt,name=legacy_domain_alias,json=legacyDomainAlias,proto3" json:"legacy_domain_alias,omitempty"`
+	Limits               *UserMatcherLimits     `protobuf:"bytes,5,opt,name=limits,proto3" json:"limits,omitempty"`
+	RevocationVersion    uint32                 `protobuf:"varint,6,opt,name=revocation_version,json=revocationVersion,proto3" json:"revocation_version,omitempty"`
+	InstanceId           string                 `protobuf:"bytes,7,opt,name=instance_id,json=instanceId,proto3" json:"instance_id,omitempty"`
+	RulesGeneration      uint64                 `protobuf:"varint,8,opt,name=rules_generation,json=rulesGeneration,proto3" json:"rules_generation,omitempty"`
+	StructuredRules      uint32                 `protobuf:"varint,9,opt,name=structured_rules,json=structuredRules,proto3" json:"structured_rules,omitempty"`
+	Alternatives         uint32                 `protobuf:"varint,10,opt,name=alternatives,proto3" json:"alternatives,omitempty"`
+	Atoms                uint32                 `protobuf:"varint,11,opt,name=atoms,proto3" json:"atoms,omitempty"`
+	IdentityLowerProfile string                 `protobuf:"bytes,12,opt,name=identity_lower_profile,json=identityLowerProfile,proto3" json:"identity_lower_profile,omitempty"`
+	RouteEngine          string                 `protobuf:"bytes,13,opt,name=route_engine,json=routeEngine,proto3" json:"route_engine,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *GetUserMatcherInfoResponse) Reset() {
+	*x = GetUserMatcherInfoResponse{}
+	mi := &file_app_router_command_command_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserMatcherInfoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserMatcherInfoResponse) ProtoMessage() {}
+
+func (x *GetUserMatcherInfoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_command_command_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUserMatcherInfoResponse.ProtoReflect.Descriptor instead.
+func (*GetUserMatcherInfoResponse) Descriptor() ([]byte, []int) {
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetUserMatcherInfoResponse) GetGrammarVersion() uint32 {
+	if x != nil {
+		return x.GrammarVersion
+	}
+	return 0
+}
+
+func (x *GetUserMatcherInfoResponse) GetStrictAdmission() bool {
+	if x != nil {
+		return x.StrictAdmission
+	}
+	return false
+}
+
+func (x *GetUserMatcherInfoResponse) GetTypedAndOr() bool {
+	if x != nil {
+		return x.TypedAndOr
+	}
+	return false
+}
+
+func (x *GetUserMatcherInfoResponse) GetLegacyDomainAlias() bool {
+	if x != nil {
+		return x.LegacyDomainAlias
+	}
+	return false
+}
+
+func (x *GetUserMatcherInfoResponse) GetLimits() *UserMatcherLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *GetUserMatcherInfoResponse) GetRevocationVersion() uint32 {
+	if x != nil {
+		return x.RevocationVersion
+	}
+	return 0
+}
+
+func (x *GetUserMatcherInfoResponse) GetInstanceId() string {
+	if x != nil {
+		return x.InstanceId
+	}
+	return ""
+}
+
+func (x *GetUserMatcherInfoResponse) GetRulesGeneration() uint64 {
+	if x != nil {
+		return x.RulesGeneration
+	}
+	return 0
+}
+
+func (x *GetUserMatcherInfoResponse) GetStructuredRules() uint32 {
+	if x != nil {
+		return x.StructuredRules
+	}
+	return 0
+}
+
+func (x *GetUserMatcherInfoResponse) GetAlternatives() uint32 {
+	if x != nil {
+		return x.Alternatives
+	}
+	return 0
+}
+
+func (x *GetUserMatcherInfoResponse) GetAtoms() uint32 {
+	if x != nil {
+		return x.Atoms
+	}
+	return 0
+}
+
+func (x *GetUserMatcherInfoResponse) GetIdentityLowerProfile() string {
+	if x != nil {
+		return x.IdentityLowerProfile
+	}
+	return ""
+}
+
+func (x *GetUserMatcherInfoResponse) GetRouteEngine() string {
+	if x != nil {
+		return x.RouteEngine
+	}
+	return ""
+}
+
 type Config struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1570,7 +1983,7 @@ type Config struct {
 
 func (x *Config) Reset() {
 	*x = Config{}
-	mi := &file_app_router_command_command_proto_msgTypes[26]
+	mi := &file_app_router_command_command_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1582,7 +1995,7 @@ func (x *Config) String() string {
 func (*Config) ProtoMessage() {}
 
 func (x *Config) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_command_command_proto_msgTypes[26]
+	mi := &file_app_router_command_command_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,7 +2008,7 @@ func (x *Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Config.ProtoReflect.Descriptor instead.
 func (*Config) Descriptor() ([]byte, []int) {
-	return file_app_router_command_command_proto_rawDescGZIP(), []int{26}
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{31}
 }
 
 // Core spec027: a thresholdLeastPing balancer's limits as loaded.
@@ -1610,7 +2023,7 @@ type ThresholdPolicy struct {
 
 func (x *ThresholdPolicy) Reset() {
 	*x = ThresholdPolicy{}
-	mi := &file_app_router_command_command_proto_msgTypes[27]
+	mi := &file_app_router_command_command_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1622,7 +2035,7 @@ func (x *ThresholdPolicy) String() string {
 func (*ThresholdPolicy) ProtoMessage() {}
 
 func (x *ThresholdPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_command_command_proto_msgTypes[27]
+	mi := &file_app_router_command_command_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1635,7 +2048,7 @@ func (x *ThresholdPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThresholdPolicy.ProtoReflect.Descriptor instead.
 func (*ThresholdPolicy) Descriptor() ([]byte, []int) {
-	return file_app_router_command_command_proto_rawDescGZIP(), []int{27}
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ThresholdPolicy) GetMaxRttNs() int64 {
@@ -1677,7 +2090,7 @@ type ThresholdSelection struct {
 
 func (x *ThresholdSelection) Reset() {
 	*x = ThresholdSelection{}
-	mi := &file_app_router_command_command_proto_msgTypes[28]
+	mi := &file_app_router_command_command_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1689,7 +2102,7 @@ func (x *ThresholdSelection) String() string {
 func (*ThresholdSelection) ProtoMessage() {}
 
 func (x *ThresholdSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_command_command_proto_msgTypes[28]
+	mi := &file_app_router_command_command_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1702,7 +2115,7 @@ func (x *ThresholdSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThresholdSelection.ProtoReflect.Descriptor instead.
 func (*ThresholdSelection) Descriptor() ([]byte, []int) {
-	return file_app_router_command_command_proto_rawDescGZIP(), []int{28}
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ThresholdSelection) GetUsable() bool {
@@ -1794,7 +2207,7 @@ type ThresholdDecision struct {
 
 func (x *ThresholdDecision) Reset() {
 	*x = ThresholdDecision{}
-	mi := &file_app_router_command_command_proto_msgTypes[29]
+	mi := &file_app_router_command_command_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1806,7 +2219,7 @@ func (x *ThresholdDecision) String() string {
 func (*ThresholdDecision) ProtoMessage() {}
 
 func (x *ThresholdDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_command_command_proto_msgTypes[29]
+	mi := &file_app_router_command_command_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1819,7 +2232,7 @@ func (x *ThresholdDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThresholdDecision.ProtoReflect.Descriptor instead.
 func (*ThresholdDecision) Descriptor() ([]byte, []int) {
-	return file_app_router_command_command_proto_rawDescGZIP(), []int{29}
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ThresholdDecision) GetMode() string {
@@ -1903,7 +2316,7 @@ type WeightedLeastPingPolicy struct {
 
 func (x *WeightedLeastPingPolicy) Reset() {
 	*x = WeightedLeastPingPolicy{}
-	mi := &file_app_router_command_command_proto_msgTypes[30]
+	mi := &file_app_router_command_command_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2328,7 @@ func (x *WeightedLeastPingPolicy) String() string {
 func (*WeightedLeastPingPolicy) ProtoMessage() {}
 
 func (x *WeightedLeastPingPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_command_command_proto_msgTypes[30]
+	mi := &file_app_router_command_command_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2341,7 @@ func (x *WeightedLeastPingPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeightedLeastPingPolicy.ProtoReflect.Descriptor instead.
 func (*WeightedLeastPingPolicy) Descriptor() ([]byte, []int) {
-	return file_app_router_command_command_proto_rawDescGZIP(), []int{30}
+	return file_app_router_command_command_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *WeightedLeastPingPolicy) GetMaxRttNs() int64 {
@@ -1949,7 +2362,7 @@ var File_app_router_command_command_proto protoreflect.FileDescriptor
 
 const file_app_router_command_command_proto_rawDesc = "" +
 	"\n" +
-	" app/router/command/command.proto\x12\x17xray.app.router.command\x1a\x18common/net/network.proto\x1a!common/serial/typed_message.proto\x1a\x17app/router/config.proto\"\xf6\x04\n" +
+	" app/router/command/command.proto\x12\x17xray.app.router.command\x1a\x18common/net/network.proto\x1a common/protocol/user_route.proto\x1a!common/serial/typed_message.proto\x1a\x17app/router/config.proto\"\xf6\x04\n" +
 	"\x0eRoutingContext\x12\x1e\n" +
 	"\n" +
 	"InboundTag\x18\x01 \x01(\tR\n" +
@@ -2053,13 +2466,52 @@ const file_app_router_command_command_proto_rawDesc = "" +
 	"\x11RemoveRuleRequest\x12\x18\n" +
 	"\aruleTag\x18\x01 \x01(\tR\aruleTag\"\x14\n" +
 	"\x12RemoveRuleResponse\"\x11\n" +
-	"\x0fListRuleRequest\"l\n" +
+	"\x0fListRuleRequest\"\xbd\x01\n" +
 	"\fListRuleItem\x12\x10\n" +
 	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x18\n" +
 	"\aruleTag\x18\x02 \x01(\tR\aruleTag\x120\n" +
-	"\x04rule\x18\x03 \x01(\v2\x1c.xray.app.router.RoutingRuleR\x04rule\"O\n" +
+	"\x04rule\x18\x03 \x01(\v2\x1c.xray.app.router.RoutingRuleR\x04rule\x12O\n" +
+	"\fuser_matcher\x18\x04 \x01(\v2,.xray.app.router.command.CompiledUserMatcherR\vuserMatcher\"\x9b\x01\n" +
 	"\x10ListRuleResponse\x12;\n" +
-	"\x05rules\x18\x01 \x03(\v2%.xray.app.router.command.ListRuleItemR\x05rules\"\b\n" +
+	"\x05rules\x18\x01 \x03(\v2%.xray.app.router.command.ListRuleItemR\x05rules\x12)\n" +
+	"\x10rules_generation\x18\x02 \x01(\x04R\x0frulesGeneration\x12\x1f\n" +
+	"\vinstance_id\x18\x03 \x01(\tR\n" +
+	"instanceId\"r\n" +
+	"\x10UserMatcherGroup\x12\x18\n" +
+	"\alanding\x18\x01 \x01(\tR\alanding\x12D\n" +
+	"\brequired\x18\x02 \x03(\v2(.xray.common.protocol.UserRouteAttributeR\brequired\"\x81\x01\n" +
+	"\x13CompiledUserMatcher\x12'\n" +
+	"\x0fgrammar_version\x18\x01 \x01(\rR\x0egrammarVersion\x12A\n" +
+	"\x06groups\x18\x02 \x03(\v2).xray.app.router.command.UserMatcherGroupR\x06groups\"\xf3\x02\n" +
+	"\x11UserMatcherLimits\x12!\n" +
+	"\fsuffix_bytes\x18\x01 \x01(\rR\vsuffixBytes\x12#\n" +
+	"\rlanding_bytes\x18\x02 \x01(\rR\flandingBytes\x12\x12\n" +
+	"\x04keys\x18\x03 \x01(\rR\x04keys\x12$\n" +
+	"\x0evalues_per_key\x18\x04 \x01(\rR\fvaluesPerKey\x12\x1b\n" +
+	"\tkey_bytes\x18\x05 \x01(\rR\bkeyBytes\x12\x1f\n" +
+	"\vvalue_bytes\x18\x06 \x01(\rR\n" +
+	"valueBytes\x12+\n" +
+	"\x11alternative_bytes\x18\a \x01(\rR\x10alternativeBytes\x122\n" +
+	"\x15atoms_per_alternative\x18\b \x01(\rR\x13atomsPerAlternative\x12=\n" +
+	"\x1btyped_alternatives_per_rule\x18\t \x01(\rR\x18typedAlternativesPerRule\"\x1b\n" +
+	"\x19GetUserMatcherInfoRequest\"\xbf\x04\n" +
+	"\x1aGetUserMatcherInfoResponse\x12'\n" +
+	"\x0fgrammar_version\x18\x01 \x01(\rR\x0egrammarVersion\x12)\n" +
+	"\x10strict_admission\x18\x02 \x01(\bR\x0fstrictAdmission\x12 \n" +
+	"\ftyped_and_or\x18\x03 \x01(\bR\n" +
+	"typedAndOr\x12.\n" +
+	"\x13legacy_domain_alias\x18\x04 \x01(\bR\x11legacyDomainAlias\x12B\n" +
+	"\x06limits\x18\x05 \x01(\v2*.xray.app.router.command.UserMatcherLimitsR\x06limits\x12-\n" +
+	"\x12revocation_version\x18\x06 \x01(\rR\x11revocationVersion\x12\x1f\n" +
+	"\vinstance_id\x18\a \x01(\tR\n" +
+	"instanceId\x12)\n" +
+	"\x10rules_generation\x18\b \x01(\x04R\x0frulesGeneration\x12)\n" +
+	"\x10structured_rules\x18\t \x01(\rR\x0fstructuredRules\x12\"\n" +
+	"\falternatives\x18\n" +
+	" \x01(\rR\falternatives\x12\x14\n" +
+	"\x05atoms\x18\v \x01(\rR\x05atoms\x124\n" +
+	"\x16identity_lower_profile\x18\f \x01(\tR\x14identityLowerProfile\x12!\n" +
+	"\froute_engine\x18\r \x01(\tR\vrouteEngine\"\b\n" +
 	"\x06Config\"U\n" +
 	"\x0fThresholdPolicy\x12\x1c\n" +
 	"\n" +
@@ -2093,7 +2545,7 @@ const file_app_router_command_command_proto_rawDesc = "" +
 	"\x17WeightedLeastPingPolicy\x12\x1c\n" +
 	"\n" +
 	"max_rtt_ns\x18\x01 \x01(\x03R\bmaxRttNs\x12(\n" +
-	"\x10rtt_tolerance_ns\x18\x02 \x01(\x03R\x0erttToleranceNs2\x86\b\n" +
+	"\x10rtt_tolerance_ns\x18\x02 \x01(\x03R\x0erttToleranceNs2\x87\t\n" +
 	"\x0eRoutingService\x12{\n" +
 	"\x15SubscribeRoutingStats\x125.xray.app.router.command.SubscribeRoutingStatsRequest\x1a'.xray.app.router.command.RoutingContext\"\x000\x01\x12a\n" +
 	"\tTestRoute\x12).xray.app.router.command.TestRouteRequest\x1a'.xray.app.router.command.RoutingContext\"\x00\x12v\n" +
@@ -2104,7 +2556,8 @@ const file_app_router_command_command_proto_rawDesc = "" +
 	"\aAddRule\x12'.xray.app.router.command.AddRuleRequest\x1a(.xray.app.router.command.AddRuleResponse\"\x00\x12g\n" +
 	"\n" +
 	"RemoveRule\x12*.xray.app.router.command.RemoveRuleRequest\x1a+.xray.app.router.command.RemoveRuleResponse\"\x00\x12a\n" +
-	"\bListRule\x12(.xray.app.router.command.ListRuleRequest\x1a).xray.app.router.command.ListRuleResponse\"\x00Bg\n" +
+	"\bListRule\x12(.xray.app.router.command.ListRuleRequest\x1a).xray.app.router.command.ListRuleResponse\"\x00\x12\x7f\n" +
+	"\x12GetUserMatcherInfo\x122.xray.app.router.command.GetUserMatcherInfoRequest\x1a3.xray.app.router.command.GetUserMatcherInfoResponse\"\x00Bg\n" +
 	"\x1bcom.xray.app.router.commandP\x01Z,github.com/xtls/xray-core/app/router/command\xaa\x02\x17Xray.App.Router.Commandb\x06proto3"
 
 var (
@@ -2119,7 +2572,7 @@ func file_app_router_command_command_proto_rawDescGZIP() []byte {
 	return file_app_router_command_command_proto_rawDescData
 }
 
-var file_app_router_command_command_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_app_router_command_command_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_app_router_command_command_proto_goTypes = []any{
 	(*RoutingContext)(nil),                 // 0: xray.app.router.command.RoutingContext
 	(*SubscribeRoutingStatsRequest)(nil),   // 1: xray.app.router.command.SubscribeRoutingStatsRequest
@@ -2147,62 +2600,74 @@ var file_app_router_command_command_proto_goTypes = []any{
 	(*ListRuleRequest)(nil),                // 23: xray.app.router.command.ListRuleRequest
 	(*ListRuleItem)(nil),                   // 24: xray.app.router.command.ListRuleItem
 	(*ListRuleResponse)(nil),               // 25: xray.app.router.command.ListRuleResponse
-	(*Config)(nil),                         // 26: xray.app.router.command.Config
-	(*ThresholdPolicy)(nil),                // 27: xray.app.router.command.ThresholdPolicy
-	(*ThresholdSelection)(nil),             // 28: xray.app.router.command.ThresholdSelection
-	(*ThresholdDecision)(nil),              // 29: xray.app.router.command.ThresholdDecision
-	(*WeightedLeastPingPolicy)(nil),        // 30: xray.app.router.command.WeightedLeastPingPolicy
-	nil,                                    // 31: xray.app.router.command.RoutingContext.AttributesEntry
-	(net.Network)(0),                       // 32: xray.common.net.Network
-	(*serial.TypedMessage)(nil),            // 33: xray.common.serial.TypedMessage
-	(*router.RoutingRule)(nil),             // 34: xray.app.router.RoutingRule
+	(*UserMatcherGroup)(nil),               // 26: xray.app.router.command.UserMatcherGroup
+	(*CompiledUserMatcher)(nil),            // 27: xray.app.router.command.CompiledUserMatcher
+	(*UserMatcherLimits)(nil),              // 28: xray.app.router.command.UserMatcherLimits
+	(*GetUserMatcherInfoRequest)(nil),      // 29: xray.app.router.command.GetUserMatcherInfoRequest
+	(*GetUserMatcherInfoResponse)(nil),     // 30: xray.app.router.command.GetUserMatcherInfoResponse
+	(*Config)(nil),                         // 31: xray.app.router.command.Config
+	(*ThresholdPolicy)(nil),                // 32: xray.app.router.command.ThresholdPolicy
+	(*ThresholdSelection)(nil),             // 33: xray.app.router.command.ThresholdSelection
+	(*ThresholdDecision)(nil),              // 34: xray.app.router.command.ThresholdDecision
+	(*WeightedLeastPingPolicy)(nil),        // 35: xray.app.router.command.WeightedLeastPingPolicy
+	nil,                                    // 36: xray.app.router.command.RoutingContext.AttributesEntry
+	(net.Network)(0),                       // 37: xray.common.net.Network
+	(*serial.TypedMessage)(nil),            // 38: xray.common.serial.TypedMessage
+	(*router.RoutingRule)(nil),             // 39: xray.app.router.RoutingRule
+	(*protocol.UserRouteAttribute)(nil),    // 40: xray.common.protocol.UserRouteAttribute
 }
 var file_app_router_command_command_proto_depIdxs = []int32{
-	32, // 0: xray.app.router.command.RoutingContext.Network:type_name -> xray.common.net.Network
-	31, // 1: xray.app.router.command.RoutingContext.Attributes:type_name -> xray.app.router.command.RoutingContext.AttributesEntry
+	37, // 0: xray.app.router.command.RoutingContext.Network:type_name -> xray.common.net.Network
+	36, // 1: xray.app.router.command.RoutingContext.Attributes:type_name -> xray.app.router.command.RoutingContext.AttributesEntry
 	0,  // 2: xray.app.router.command.TestRouteRequest.RoutingContext:type_name -> xray.app.router.command.RoutingContext
 	5,  // 3: xray.app.router.command.FallbackInfo.chain:type_name -> xray.app.router.command.FallbackHop
 	8,  // 4: xray.app.router.command.BalancerMember.status:type_name -> xray.app.router.command.BalancerStatus
-	28, // 5: xray.app.router.command.BalancerMember.selection:type_name -> xray.app.router.command.ThresholdSelection
+	33, // 5: xray.app.router.command.BalancerMember.selection:type_name -> xray.app.router.command.ThresholdSelection
 	4,  // 6: xray.app.router.command.BalancerMsg.override:type_name -> xray.app.router.command.OverrideInfo
 	3,  // 7: xray.app.router.command.BalancerMsg.principle_target:type_name -> xray.app.router.command.PrincipleTargetInfo
 	6,  // 8: xray.app.router.command.BalancerMsg.fallback:type_name -> xray.app.router.command.FallbackInfo
 	7,  // 9: xray.app.router.command.BalancerMsg.members:type_name -> xray.app.router.command.BalancerMember
 	8,  // 10: xray.app.router.command.BalancerMsg.status:type_name -> xray.app.router.command.BalancerStatus
-	27, // 11: xray.app.router.command.BalancerMsg.threshold_policy:type_name -> xray.app.router.command.ThresholdPolicy
-	29, // 12: xray.app.router.command.BalancerMsg.threshold_decision:type_name -> xray.app.router.command.ThresholdDecision
-	30, // 13: xray.app.router.command.BalancerMsg.weighted_policy:type_name -> xray.app.router.command.WeightedLeastPingPolicy
+	32, // 11: xray.app.router.command.BalancerMsg.threshold_policy:type_name -> xray.app.router.command.ThresholdPolicy
+	34, // 12: xray.app.router.command.BalancerMsg.threshold_decision:type_name -> xray.app.router.command.ThresholdDecision
+	35, // 13: xray.app.router.command.BalancerMsg.weighted_policy:type_name -> xray.app.router.command.WeightedLeastPingPolicy
 	9,  // 14: xray.app.router.command.GetBalancerInfoResponse.balancer:type_name -> xray.app.router.command.BalancerMsg
 	9,  // 15: xray.app.router.command.BalancerItem.balancer:type_name -> xray.app.router.command.BalancerMsg
 	13, // 16: xray.app.router.command.ListBalancersResponse.balancers:type_name -> xray.app.router.command.BalancerItem
-	33, // 17: xray.app.router.command.AddRuleRequest.config:type_name -> xray.common.serial.TypedMessage
-	34, // 18: xray.app.router.command.ListRuleItem.rule:type_name -> xray.app.router.RoutingRule
-	24, // 19: xray.app.router.command.ListRuleResponse.rules:type_name -> xray.app.router.command.ListRuleItem
-	8,  // 20: xray.app.router.command.ThresholdDecision.fallback_status:type_name -> xray.app.router.command.BalancerStatus
-	28, // 21: xray.app.router.command.ThresholdDecision.fallback_selection:type_name -> xray.app.router.command.ThresholdSelection
-	1,  // 22: xray.app.router.command.RoutingService.SubscribeRoutingStats:input_type -> xray.app.router.command.SubscribeRoutingStatsRequest
-	2,  // 23: xray.app.router.command.RoutingService.TestRoute:input_type -> xray.app.router.command.TestRouteRequest
-	10, // 24: xray.app.router.command.RoutingService.GetBalancerInfo:input_type -> xray.app.router.command.GetBalancerInfoRequest
-	17, // 25: xray.app.router.command.RoutingService.OverrideBalancerTarget:input_type -> xray.app.router.command.OverrideBalancerTargetRequest
-	12, // 26: xray.app.router.command.RoutingService.ListBalancers:input_type -> xray.app.router.command.ListBalancersRequest
-	15, // 27: xray.app.router.command.RoutingService.GetLoopGuards:input_type -> xray.app.router.command.GetLoopGuardsRequest
-	19, // 28: xray.app.router.command.RoutingService.AddRule:input_type -> xray.app.router.command.AddRuleRequest
-	21, // 29: xray.app.router.command.RoutingService.RemoveRule:input_type -> xray.app.router.command.RemoveRuleRequest
-	23, // 30: xray.app.router.command.RoutingService.ListRule:input_type -> xray.app.router.command.ListRuleRequest
-	0,  // 31: xray.app.router.command.RoutingService.SubscribeRoutingStats:output_type -> xray.app.router.command.RoutingContext
-	0,  // 32: xray.app.router.command.RoutingService.TestRoute:output_type -> xray.app.router.command.RoutingContext
-	11, // 33: xray.app.router.command.RoutingService.GetBalancerInfo:output_type -> xray.app.router.command.GetBalancerInfoResponse
-	18, // 34: xray.app.router.command.RoutingService.OverrideBalancerTarget:output_type -> xray.app.router.command.OverrideBalancerTargetResponse
-	14, // 35: xray.app.router.command.RoutingService.ListBalancers:output_type -> xray.app.router.command.ListBalancersResponse
-	16, // 36: xray.app.router.command.RoutingService.GetLoopGuards:output_type -> xray.app.router.command.GetLoopGuardsResponse
-	20, // 37: xray.app.router.command.RoutingService.AddRule:output_type -> xray.app.router.command.AddRuleResponse
-	22, // 38: xray.app.router.command.RoutingService.RemoveRule:output_type -> xray.app.router.command.RemoveRuleResponse
-	25, // 39: xray.app.router.command.RoutingService.ListRule:output_type -> xray.app.router.command.ListRuleResponse
-	31, // [31:40] is the sub-list for method output_type
-	22, // [22:31] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	38, // 17: xray.app.router.command.AddRuleRequest.config:type_name -> xray.common.serial.TypedMessage
+	39, // 18: xray.app.router.command.ListRuleItem.rule:type_name -> xray.app.router.RoutingRule
+	27, // 19: xray.app.router.command.ListRuleItem.user_matcher:type_name -> xray.app.router.command.CompiledUserMatcher
+	24, // 20: xray.app.router.command.ListRuleResponse.rules:type_name -> xray.app.router.command.ListRuleItem
+	40, // 21: xray.app.router.command.UserMatcherGroup.required:type_name -> xray.common.protocol.UserRouteAttribute
+	26, // 22: xray.app.router.command.CompiledUserMatcher.groups:type_name -> xray.app.router.command.UserMatcherGroup
+	28, // 23: xray.app.router.command.GetUserMatcherInfoResponse.limits:type_name -> xray.app.router.command.UserMatcherLimits
+	8,  // 24: xray.app.router.command.ThresholdDecision.fallback_status:type_name -> xray.app.router.command.BalancerStatus
+	33, // 25: xray.app.router.command.ThresholdDecision.fallback_selection:type_name -> xray.app.router.command.ThresholdSelection
+	1,  // 26: xray.app.router.command.RoutingService.SubscribeRoutingStats:input_type -> xray.app.router.command.SubscribeRoutingStatsRequest
+	2,  // 27: xray.app.router.command.RoutingService.TestRoute:input_type -> xray.app.router.command.TestRouteRequest
+	10, // 28: xray.app.router.command.RoutingService.GetBalancerInfo:input_type -> xray.app.router.command.GetBalancerInfoRequest
+	17, // 29: xray.app.router.command.RoutingService.OverrideBalancerTarget:input_type -> xray.app.router.command.OverrideBalancerTargetRequest
+	12, // 30: xray.app.router.command.RoutingService.ListBalancers:input_type -> xray.app.router.command.ListBalancersRequest
+	15, // 31: xray.app.router.command.RoutingService.GetLoopGuards:input_type -> xray.app.router.command.GetLoopGuardsRequest
+	19, // 32: xray.app.router.command.RoutingService.AddRule:input_type -> xray.app.router.command.AddRuleRequest
+	21, // 33: xray.app.router.command.RoutingService.RemoveRule:input_type -> xray.app.router.command.RemoveRuleRequest
+	23, // 34: xray.app.router.command.RoutingService.ListRule:input_type -> xray.app.router.command.ListRuleRequest
+	29, // 35: xray.app.router.command.RoutingService.GetUserMatcherInfo:input_type -> xray.app.router.command.GetUserMatcherInfoRequest
+	0,  // 36: xray.app.router.command.RoutingService.SubscribeRoutingStats:output_type -> xray.app.router.command.RoutingContext
+	0,  // 37: xray.app.router.command.RoutingService.TestRoute:output_type -> xray.app.router.command.RoutingContext
+	11, // 38: xray.app.router.command.RoutingService.GetBalancerInfo:output_type -> xray.app.router.command.GetBalancerInfoResponse
+	18, // 39: xray.app.router.command.RoutingService.OverrideBalancerTarget:output_type -> xray.app.router.command.OverrideBalancerTargetResponse
+	14, // 40: xray.app.router.command.RoutingService.ListBalancers:output_type -> xray.app.router.command.ListBalancersResponse
+	16, // 41: xray.app.router.command.RoutingService.GetLoopGuards:output_type -> xray.app.router.command.GetLoopGuardsResponse
+	20, // 42: xray.app.router.command.RoutingService.AddRule:output_type -> xray.app.router.command.AddRuleResponse
+	22, // 43: xray.app.router.command.RoutingService.RemoveRule:output_type -> xray.app.router.command.RemoveRuleResponse
+	25, // 44: xray.app.router.command.RoutingService.ListRule:output_type -> xray.app.router.command.ListRuleResponse
+	30, // 45: xray.app.router.command.RoutingService.GetUserMatcherInfo:output_type -> xray.app.router.command.GetUserMatcherInfoResponse
+	36, // [36:46] is the sub-list for method output_type
+	26, // [26:36] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_app_router_command_command_proto_init() }
@@ -2216,7 +2681,7 @@ func file_app_router_command_command_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_router_command_command_proto_rawDesc), len(file_app_router_command_command_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   32,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

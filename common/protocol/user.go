@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"github.com/xtls/xray-core/common/errors"
+	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/serial"
 )
 
@@ -24,6 +25,9 @@ func (u *User) GetTypedAccount() (Account, error) {
 }
 
 func (u *User) ToMemoryUser() (*MemoryUser, error) {
+	if err := userroute.Validate(u.Email); err != nil {
+		return nil, err
+	}
 	account, err := u.GetTypedAccount()
 	if err != nil {
 		return nil, err

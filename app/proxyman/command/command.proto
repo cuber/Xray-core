@@ -7,6 +7,7 @@ option java_package = "com.xray.app.proxyman.command";
 option java_multiple_files = true;
 
 import "common/protocol/user.proto";
+import "common/protocol/user_route.proto";
 import "common/serial/typed_message.proto";
 import "core/config.proto";
 
@@ -254,11 +255,24 @@ message GetConnectionsRequest {
   bool user_rows = 2;
   // With user_rows, only these users, by email, case-insensitive.
   repeated string users = 3;
+  bool include_closing_users = 4;
 }
 
 message ConnectionUser {
   string user = 1;
   ConnectionCounts counts = 2;
+  xray.common.protocol.UserRouteIdentity route_identity = 3;
+}
+
+message ConnectionClosingUser {
+  string user = 1;
+  uint64 objects = 2;
+}
+
+message ConnectionCloseState {
+  repeated ConnectionClosingUser users = 1;
+  bool truncated = 2;
+  bool available = 3;
 }
 
 message InboundConnections {
@@ -276,10 +290,13 @@ message InboundConnections {
   // By email; at most 4096.
   repeated ConnectionUser users = 8;
   bool truncated = 9;
+  ConnectionCloseState close_state = 10;
+  string inbound_instance_id = 11;
 }
 
 message GetConnectionsResponse {
   repeated InboundConnections inbounds = 1;
+  string instance_id = 2;
 }
 
 // spec026 R3.
@@ -301,10 +318,12 @@ message InboundClosed {
   ConnectionCounts closed = 2;
   // Closes still running when the call returned; they finish on their own.
   uint64 pending = 3;
+  string inbound_instance_id = 4;
 }
 
 message CloseConnectionsResponse {
   repeated InboundClosed inbounds = 1;
+  string instance_id = 2;
 }
 
 service HandlerService {

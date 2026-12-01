@@ -174,7 +174,10 @@ func newServer(c *ServerConfig, pm policy.Manager) (*Server, error) {
 		return nil, fmt.Errorf("anytls: invalid protocol configuration")
 	}
 	for _, u := range c.Users {
-		m, _ := u.ToMemoryUser()
+		m, err := u.ToMemoryUser()
+		if err != nil {
+			return nil, err
+		}
 		if err = s.AddUser(context.Background(), m); err != nil {
 			return nil, err
 		}

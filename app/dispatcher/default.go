@@ -142,6 +142,10 @@ func (*DefaultDispatcher) Start() error {
 func (*DefaultDispatcher) Close() error { return nil }
 
 func (d *DefaultDispatcher) getLink(ctx context.Context) (*transport.Link, *transport.Link) {
+	return d.getLinkForUser(ctx, session.InboundFromContext(ctx))
+}
+
+func (d *DefaultDispatcher) getLinkForUser(ctx context.Context, sessionInbound *session.Inbound) (*transport.Link, *transport.Link) {
 	opt := pipe.OptionsFromContext(ctx)
 	uplinkReader, uplinkWriter := pipe.New(opt...)
 	downlinkReader, downlinkWriter := pipe.New(opt...)
@@ -156,7 +160,6 @@ func (d *DefaultDispatcher) getLink(ctx context.Context) (*transport.Link, *tran
 		Writer: downlinkWriter,
 	}
 
-	sessionInbound := session.InboundFromContext(ctx)
 	var user *protocol.MemoryUser
 	if sessionInbound != nil {
 		user = sessionInbound.User
@@ -200,7 +203,10 @@ func (d *DefaultDispatcher) getLink(ctx context.Context) (*transport.Link, *tran
 }
 
 func WrapLink(ctx context.Context, policyManager policy.Manager, statsManager stats.Manager, link *transport.Link) *transport.Link {
-	sessionInbound := session.InboundFromContext(ctx)
+	return wrapLinkForUser(ctx, policyManager, statsManager, link, session.InboundFromContext(ctx))
+}
+
+func wrapLinkForUser(ctx context.Context, policyManager policy.Manager, statsManager stats.Manager, link *transport.Link, sessionInbound *session.Inbound) *transport.Link {
 	var user *protocol.MemoryUser
 	if sessionInbound != nil {
 		user = sessionInbound.User
@@ -286,8 +292,18 @@ func (d *DefaultDispatcher) shouldOverride(ctx context.Context, result SniffResu
 
 // Dispatch implements routing.Dispatcher.
 func (d *DefaultDispatcher) Dispatch(ctx context.Context, destination net.Destination) (*transport.Link, error) {
+	userContext := session.InboundFromContext(ctx)
+	if userContext != nil && userContext.User != nil && strings.IndexByte(userContext.User.Email, ';') >= 0 {
+		if err := checkStructuredUser(userContext.User.Email); err != nil {
+			return nil, err
+		}
+	}
 	if !destination.IsValid() {
 		panic("Dispatcher: Invalid destination.")
+	}
+	lifecycle, err := beginUserDispatch(ctx, userContext)
+	if err != nil {
+		return nil, err
 	}
 	outbounds := session.OutboundsFromContext(ctx)
 	if len(outbounds) == 0 {
@@ -304,11 +320,19 @@ func (d *DefaultDispatcher) Dispatch(ctx context.Context, destination net.Destin
 	}
 
 	sniffingRequest := content.SniffingRequest
-	inbound, outbound := d.getLink(ctx)
+	inbound, outbound := d.getLinkForUser(ctx, userContext)
 	if !sniffingRequest.Enabled {
-		go d.routedDispatch(ctx, outbound, destination)
+		go func() {
+			if lifecycle != nil {
+				defer lifecycle.EndDispatch()
+			}
+			d.routedDispatch(ctx, outbound, destination, userContext)
+		}()
 	} else {
 		go func() {
+			if lifecycle != nil {
+				defer lifecycle.EndDispatch()
+			}
 			cReader := &cachedReader{
 				reader: outbound.Reader.(buf.TimeoutReader),
 			}
@@ -335,7 +359,7 @@ func (d *DefaultDispatcher) Dispatch(ctx context.Context, destination net.Destin
 					ob.Target = destination
 				}
 			}
-			d.routedDispatch(ctx, outbound, destination)
+			d.routedDispatch(ctx, outbound, destination, userContext)
 		}()
 	}
 	return inbound, nil
@@ -343,8 +367,29 @@ func (d *DefaultDispatcher) Dispatch(ctx context.Context, destination net.Destin
 
 // DispatchLink implements routing.Dispatcher.
 func (d *DefaultDispatcher) DispatchLink(ctx context.Context, destination net.Destination, outbound *transport.Link) error {
+	userContext := session.InboundFromContext(ctx)
+	if userContext != nil && userContext.User != nil && strings.IndexByte(userContext.User.Email, ';') >= 0 {
+		if err := checkStructuredUser(userContext.User.Email); err != nil {
+			if outbound != nil {
+				common.Interrupt(outbound.Reader)
+				common.Interrupt(outbound.Writer)
+			}
+			return err
+		}
+	}
 	if !destination.IsValid() {
 		return errors.New("Dispatcher: Invalid destination.")
+	}
+	lifecycle, err := beginUserDispatch(ctx, userContext)
+	if err != nil {
+		if outbound != nil {
+			common.Interrupt(outbound.Reader)
+			common.Interrupt(outbound.Writer)
+		}
+		return err
+	}
+	if lifecycle != nil {
+		defer lifecycle.EndDispatch()
 	}
 	outbounds := session.OutboundsFromContext(ctx)
 	if len(outbounds) == 0 {
@@ -359,10 +404,10 @@ func (d *DefaultDispatcher) DispatchLink(ctx context.Context, destination net.De
 		content = new(session.Content)
 		ctx = session.ContextWithContent(ctx, content)
 	}
-	outbound = WrapLink(ctx, d.policy, d.stats, outbound)
+	outbound = wrapLinkForUser(ctx, d.policy, d.stats, outbound, userContext)
 	sniffingRequest := content.SniffingRequest
 	if !sniffingRequest.Enabled {
-		d.routedDispatch(ctx, outbound, destination)
+		d.routedDispatch(ctx, outbound, destination, userContext)
 	} else {
 		cReader := &cachedReader{
 			reader: outbound.Reader.(buf.TimeoutReader),
@@ -390,7 +435,7 @@ func (d *DefaultDispatcher) DispatchLink(ctx context.Context, destination net.De
 				ob.Target = destination
 			}
 		}
-		d.routedDispatch(ctx, outbound, destination)
+		d.routedDispatch(ctx, outbound, destination, userContext)
 	}
 
 	return nil
@@ -452,13 +497,13 @@ func sniffer(ctx context.Context, cReader *cachedReader, metadataOnly bool, netw
 	return contentResult, contentErr
 }
 
-func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.Link, destination net.Destination) {
+func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.Link, destination net.Destination, userContext *session.Inbound) {
 	outbounds := session.OutboundsFromContext(ctx)
 	ob := outbounds[len(outbounds)-1]
 
 	var handler outbound.Handler
 
-	routingLink := routing_session.AsRoutingContext(ctx)
+	routingLink := &routing_session.Context{Inbound: userContext, Outbound: ob, Content: session.ContentFromContext(ctx)}
 	inTag := routingLink.GetInboundTag()
 	isPickRoute := 0
 	if forcedOutboundTag := session.GetForcedOutboundTagFromContext(ctx); forcedOutboundTag != "" {

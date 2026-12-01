@@ -8,6 +8,7 @@ import (
 
 	proxyman_inbound "github.com/xtls/xray-core/app/proxyman/inbound"
 	"github.com/xtls/xray-core/common/errors"
+	"github.com/xtls/xray-core/common/protocol"
 	"github.com/xtls/xray-core/features/inbound"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -49,7 +50,7 @@ func (s *handlerServer) selectInbounds(ctx context.Context, tags []string) ([]in
 func emailSet(emails []string) map[string]bool {
 	set := make(map[string]bool, len(emails))
 	for _, e := range emails {
-		if e = strings.TrimSpace(e); e != "" {
+		if e != "" {
 			set[strings.ToLower(e)] = true
 		}
 	}
@@ -71,14 +72,26 @@ func connectionCounts(c proxyman_inbound.ConnectionCounts) *ConnectionCounts {
 // GetConnections reports each selected inbound's live objects, and with user_rows each user's
 // (spec026 R2). It is read only.
 func (s *handlerServer) GetConnections(ctx context.Context, request *GetConnectionsRequest) (*GetConnectionsResponse, error) {
+	only := emailSet(request.Users)
+	if request.IncludeClosingUsers && (!request.UserRows || len(only) > 128 || len(request.Users) > 0 && len(only) == 0) {
+		return nil, status.Error(codes.InvalidArgument, "closing users require user_rows and at most 128 non-empty user keys")
+	}
 	handlers, err := s.selectInbounds(ctx, request.Tags)
 	if err != nil {
 		return nil, err
 	}
-	only := emailSet(request.Users)
 	response := &GetConnectionsResponse{}
+	if s.s != nil {
+		response.InstanceId = s.s.ControlInstanceID()
+	}
 	for _, h := range handlers {
 		row := &InboundConnections{Tag: h.Tag(), Counts: &ConnectionCounts{}}
+		if id, ok := h.(interface{ InboundInstanceID() string }); ok {
+			row.InboundInstanceId = id.InboundInstanceID()
+		}
+		if request.IncludeClosingUsers {
+			row.CloseState = &ConnectionCloseState{}
+		}
 		if p, ok := h.(muxStatsProvider); ok {
 			stats := p.MuxStats()
 			row.MuxCoolStreams = stats.MuxCool.ActiveStreams
@@ -87,6 +100,25 @@ func (s *handlerServer) GetConnections(ctx context.Context, request *GetConnecti
 		}
 		if p, ok := h.(connectionsProvider); ok {
 			report := p.Connections()
+			if request.IncludeClosingUsers {
+				if joined, ok := h.(interface {
+					ConnectionsWithClosing() proxyman_inbound.Connections
+				}); ok {
+					report = joined.ConnectionsWithClosing()
+					row.CloseState.Available = report.CloseStateAvailable
+					for user, count := range report.ClosingUsers {
+						if len(only) > 0 && !only[strings.ToLower(user)] {
+							continue
+						}
+						row.CloseState.Users = append(row.CloseState.Users, &ConnectionClosingUser{User: user, Objects: count})
+					}
+					sort.Slice(row.CloseState.Users, func(i, j int) bool { return row.CloseState.Users[i].User < row.CloseState.Users[j].User })
+					if len(row.CloseState.Users) > maxConnectionUserRows {
+						row.CloseState.Users = row.CloseState.Users[:maxConnectionUserRows]
+						row.CloseState.Truncated = true
+					}
+				}
+			}
 			row.Counts = connectionCounts(report.Counts)
 			row.Unbound = report.Unbound
 			row.Closing = report.Closing
@@ -95,7 +127,7 @@ func (s *handlerServer) GetConnections(ctx context.Context, request *GetConnecti
 					if len(only) > 0 && !only[key] {
 						continue
 					}
-					row.Users = append(row.Users, &ConnectionUser{User: u.Email, Counts: connectionCounts(u.ConnectionCounts)})
+					row.Users = append(row.Users, &ConnectionUser{User: u.Email, Counts: connectionCounts(u.ConnectionCounts), RouteIdentity: protocol.DescribeUserRoute(u.Email)})
 				}
 				sort.Slice(row.Users, func(i, j int) bool { return row.Users[i].User < row.Users[j].User })
 				if len(row.Users) > maxConnectionUserRows {
@@ -136,9 +168,10 @@ func (s *handlerServer) CloseConnections(ctx context.Context, request *CloseConn
 	}
 
 	type result struct {
-		tag     string
-		closed  proxyman_inbound.ConnectionCounts
-		pending uint64
+		tag      string
+		instance string
+		closed   proxyman_inbound.ConnectionCounts
+		pending  uint64
 	}
 	results := make(chan result, len(handlers))
 	var started int
@@ -150,15 +183,22 @@ func (s *handlerServer) CloseConnections(ctx context.Context, request *CloseConn
 		started++
 		go func() {
 			closed, pending := p.CloseConnections(match, closeBound)
-			results <- result{tag: h.Tag(), closed: closed, pending: pending}
+			var instance string
+			if id, ok := h.(interface{ InboundInstanceID() string }); ok {
+				instance = id.InboundInstanceID()
+			}
+			results <- result{tag: h.Tag(), instance: instance, closed: closed, pending: pending}
 		}()
 	}
 	response := &CloseConnectionsResponse{}
+	if s.s != nil {
+		response.InstanceId = s.s.ControlInstanceID()
+	}
 	var total proxyman_inbound.ConnectionCounts
 	var pending uint64
 	for range started {
 		r := <-results
-		response.Inbounds = append(response.Inbounds, &InboundClosed{Tag: r.tag, Closed: connectionCounts(r.closed), Pending: r.pending})
+		response.Inbounds = append(response.Inbounds, &InboundClosed{Tag: r.tag, Closed: connectionCounts(r.closed), Pending: r.pending, InboundInstanceId: r.instance})
 		total.TCP += r.closed.TCP
 		total.Hy2Connections += r.closed.Hy2Connections
 		total.Hy2Streams += r.closed.Hy2Streams

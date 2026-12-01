@@ -125,6 +125,29 @@ func (p *pipe) ReadMultiBufferTimeout(d time.Duration) (buf.MultiBuffer, error) 
 	}
 }
 
+func (p *pipe) ReadMultiBufferDone(done <-chan struct{}) (buf.MultiBuffer, error) {
+	for {
+		select {
+		case <-done:
+			return nil, io.EOF
+		default:
+		}
+		data, err := p.readMultiBufferInternal()
+		if data != nil || err != nil {
+			p.writeSignal.Signal()
+			return data, err
+		}
+		select {
+		case <-done:
+			return nil, io.EOF
+		case <-p.readSignal.Wait():
+		case <-p.done.Wait():
+		case err = <-p.errChan:
+			return nil, err
+		}
+	}
+}
+
 func (p *pipe) writeMultiBufferInternal(mb buf.MultiBuffer) error {
 	p.Lock()
 	defer p.Unlock()
