@@ -360,7 +360,8 @@ func (s *streamOwnership) stop() error {
 		entry.cancel()
 	}
 	for _, entry := range connections {
-		entry.conn.Close()
+		// Graceful Hy2 Close queues a FIN; Abort also releases flow-controlled writes.
+		abortOrClose(entry.conn)()
 	}
 	var errs []interface{}
 	if hub != nil {

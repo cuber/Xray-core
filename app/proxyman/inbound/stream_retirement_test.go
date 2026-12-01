@@ -22,6 +22,68 @@ type retirementInbound struct {
 	release chan struct{}
 }
 
+type gracefulOnlyConnection struct {
+	net.Conn
+	aborted atomic.Int32
+}
+
+func (*gracefulOnlyConnection) Close() error { return nil }
+func (c *gracefulOnlyConnection) Abort() error {
+	c.aborted.Add(1)
+	return c.Conn.Close()
+}
+
+type blockedWriterInbound struct{ started chan struct{} }
+
+func (*blockedWriterInbound) Network() []net.Network { return []net.Network{net.Network_TCP} }
+func (*blockedWriterInbound) Close() error           { return nil }
+func (p *blockedWriterInbound) Process(_ context.Context, _ net.Network, conn stat.Connection, _ routing.Dispatcher) error {
+	close(p.started)
+	conn.Write([]byte("peer-never-reads"))
+	return nil
+}
+
+func TestStreamHandlerShutdownAbortsBlockedWrites(t *testing.T) {
+	for _, unix := range []bool{false, true} {
+		name := "tcp"
+		if unix {
+			name = "unix"
+		}
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := &blockedWriterInbound{started: make(chan struct{})}
+				w := &tcpWorker{ctx: context.Background(), address: net.LocalHostIP, proxy: p}
+				d := &dsWorker{ctx: context.Background(), address: net.DomainAddress("/blocked.sock"), proxy: p}
+				var selected worker = w
+				callback := w.callback
+				if unix {
+					selected, callback = d, d.callback
+				}
+				handler := &AlwaysOnInboundHandler{proxy: p, workers: []worker{selected}}
+				server, peer := stdnet.Pipe()
+				defer peer.Close()
+				conn := &gracefulOnlyConnection{Conn: nonComparableConnection{Conn: server}}
+				callback(conn)
+				<-p.started
+				synctest.Wait()
+				closed := make(chan struct{})
+				go func() { handler.Close(); close(closed) }()
+				synctest.Wait()
+				select {
+				case <-closed:
+				default:
+					t.Error("handler shutdown left a flow-controlled writer blocked")
+					conn.Abort()
+					<-closed
+				}
+				if conn.aborted.Load() != 1 {
+					t.Fatalf("shutdown aborts = %d, want 1", conn.aborted.Load())
+				}
+			})
+		})
+	}
+}
+
 func (*retirementInbound) Network() []net.Network {
 	return []net.Network{net.Network_TCP, net.Network_UNIX}
 }

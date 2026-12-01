@@ -114,3 +114,17 @@ state, counter, configuration field or RPC. Existing `HandlerService` connection
 views remain authoritative and their objects retire through the same ownership
 path. No new Sidecar `/xray-debug` field or Portal presentation is needed for
 this fix; consumer changes are a dated non-goal, not reconstructed file state.
+
+## FR-004 — Abort Accepted Streams During Shutdown (2026-12-01)
+
+Full worker/handler shutdown uses the existing abort capability for accepted
+connections which provide it, falling back to ordinary Close otherwise. It first
+cancels every accepted request, then aborts/closes I/O outside the ownership lock,
+closes the listener/protocol and joins callbacks as before. Graceful per-request
+retirement and ordinary RemoveUser behavior are unchanged.
+
+The deterministic red/green regression and real-network failure are recorded in
+[Hy2 shutdown abort](hy2-shutdown-abort-20261201.md). This internal correction
+adds no runtime state, RPC, configuration or consumer field; existing connection
+and closing views remain authoritative. Sidecar/Portal changes are a dated
+non-goal. Core028 revocation qualification is not raised by this fix.
