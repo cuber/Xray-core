@@ -145,3 +145,23 @@ Linux 两包三轮 **60 个通过事件、0 skip、0 fail**，包含多地址精
 分项复验命令从主选择抽取，除上节实际执行记录外，不宣称每条拆分命令
 均单独运行。零命中、skip、编译失败不能记作运行 PASS。
 历史重建 tree 对比与新增测试增量分别记录；无全局 FD 无泄漏或生产部署声明。
+
+## 2026-12-01 RPC 失败回收夹具前提
+
+一次入站 race x20 中，`TestListenerContractRPCFailureRetry/true` 在预期的 IPv6
+TCP冲突之后，重新绑定IPv4 UDP时报告address already in use。原夹具从TCP6分配
+临时端口，却未确认同号TCP4/UDP4/UDP6起初空闲，所以这条记录不能单独证明
+UDP监听泄漏，也不能从重跑成功反推原失败的占用者。原FAIL日志保留。
+
+`contractConflictListener` 在发起 AddInbound 之前，对所有本应空闲的端点做真实
+绑定预检；若端口已占用，仅重新选择**输入端口**，有100次上限。释放这些预检
+socket后，保留故意冲突的TCP监听。不会重试失败的AddInbound，也不放宽部分TCP/
+UDP监听须立即释放、同tag可重新添加、移除后可重绑的任何断言。此增量仅改测试，
+不修改运行监听器或控制面；Core002的Hy2停止修复另行归属。
+
+针对性验证命令：`go test -race ./app/proxyman/inbound -run '^TestListenerContractRPCFailureRetry$' -count=100 -timeout=120s`。
+执行结果由本轮实际日志登记，不以本段的验证计划充当PASS。
+
+本轮实际执行：上述RPC测试race x100 PASS（2.559s）；修正后完整入站包race
+x20 PASS（70.824s），格式门禁PASS。此工作树同时包含Core002的停止路径修复，
+该运行修复单独归属/提交；这里不将联合测试的结果误称为原失败已经溯源到具体进程。

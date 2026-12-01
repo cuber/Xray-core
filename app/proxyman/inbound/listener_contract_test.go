@@ -38,6 +38,49 @@ func contractPort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
+func contractConflictListener(t *testing.T, multi bool) net.Listener {
+	t.Helper()
+	network, address := "tcp4", "127.0.0.1:0"
+	if multi {
+		network, address = "tcp6", "[::1]:0"
+	}
+	for range 100 {
+		occupied, err := net.Listen(network, address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := occupied.Addr().(*net.TCPAddr).Port
+		var probes []io.Closer
+		if multi {
+			if tcp, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+				probes = append(probes, tcp)
+			}
+		}
+		hosts := []string{"127.0.0.1"}
+		if multi {
+			hosts = append(hosts, "::1")
+		}
+		for _, host := range hosts {
+			if udp, err := net.ListenPacket("udp", net.JoinHostPort(host, fmt.Sprint(port))); err == nil {
+				probes = append(probes, udp)
+			}
+		}
+		for _, probe := range probes {
+			probe.Close()
+		}
+		want := 1
+		if multi {
+			want = 3
+		}
+		if len(probes) == want {
+			return occupied
+		}
+		occupied.Close()
+	}
+	t.Fatal("could not reserve an otherwise free TCP/UDP listener fixture")
+	return nil
+}
+
 func contractEcho(t *testing.T, network, address string) (net.Listener, *atomic.Int64) {
 	t.Helper()
 	l, err := net.Listen(network, address)
@@ -260,14 +303,11 @@ func TestListenerContractRPCFailureRetry(t *testing.T) {
 	api := handler.NewHandlerServiceClient(channel)
 	for _, multi := range []bool{false, true} {
 		t.Run(fmt.Sprint(multi), func(t *testing.T) {
-			network, address, listen := "tcp4", "127.0.0.1:0", `"127.0.0.1"`
+			listen := `"127.0.0.1"`
 			if multi {
-				network, address, listen = "tcp6", "[::1]:0", `["127.0.0.1","::1"]`
+				listen = `["127.0.0.1","::1"]`
 			}
-			occupied, err := net.Listen(network, address)
-			if err != nil {
-				t.Fatal(err)
-			}
+			occupied := contractConflictListener(t, multi)
 			defer occupied.Close()
 			port := occupied.Addr().(*net.TCPAddr).Port
 			var inbound conf.InboundDetourConfig
