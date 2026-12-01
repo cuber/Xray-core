@@ -96,7 +96,7 @@ func (h *AlwaysOnInboundHandler) ConnectionsWithClosing() Connections {
 		if h.stream != nil {
 			add(h.stream.QuicStats.ClosingUsers())
 		}
-		if p, ok := h.proxy.(interface{ ClosingUserSessions() map[string]uint64 }); ok {
+		if p, ok := h.proxy.(userSessions); ok {
 			add(p.ClosingUserSessions())
 		}
 		add(mux.XUDPClosingUsers(h.epoch))
@@ -118,10 +118,18 @@ func (r *Connections) user(email string) *ConnectionCounts {
 	return &row.ConnectionCounts
 }
 
-// userSessions is an inbound proxy whose UDP sessions are bound to users (SS-2022 multi-user).
-type userSessions interface {
+// userSessionReporter preserves live reporting independently of close capability.
+type userSessionReporter interface {
 	UserSessions() map[string]uint64
-	CloseUserSessions(match func(email string) bool) uint64
+}
+
+// userSessions owns the complete UDP claim/closing contract (SS-2022 multi-user).
+// Claim publishes closing synchronously; returned callbacks must not run under
+// registry locks and remain visible until I/O and owned work finish.
+type userSessions interface {
+	userSessionReporter
+	ClosingUserSessions() map[string]uint64
+	ClaimUserSessions(match func(email string) bool) []func()
 }
 
 func (h *AlwaysOnInboundHandler) streamOwners() []*streamOwnership {
@@ -167,7 +175,7 @@ func (h *AlwaysOnInboundHandler) Connections() Connections {
 			r.user(user).Hy2Connections += n
 		}
 	}
-	if p, ok := h.proxy.(userSessions); ok {
+	if p, ok := h.proxy.(userSessionReporter); ok {
 		for email, n := range p.UserSessions() {
 			r.Counts.UDPSessions += n
 			r.user(email).UDPSessions += n
@@ -202,7 +210,9 @@ func (h *AlwaysOnInboundHandler) CloseConnections(match func(email string) bool,
 		}
 	}
 	if p, ok := h.proxy.(userSessions); ok {
-		closed.UDPSessions = p.CloseUserSessions(match)
+		claimed := p.ClaimUserSessions(match)
+		closed.UDPSessions = uint64(len(claimed))
+		closers = append(closers, claimed...)
 	}
 	closers = append(closers, mux.ClaimXUDPUsers(h.epoch, match)...)
 	return closed, closeBounded(closers, bound)

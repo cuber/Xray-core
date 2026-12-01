@@ -96,6 +96,10 @@ connection is closed and owned cancellation/timer state is retired.
   Pointer-conditional removal cannot delete a replacement. Quiet sessions expire
   on timers without another packet; response completion retires its own session.
   Closed sessions/managers cannot recreate link, cipher or admission state.
+  Control-plane close claims and marks closing synchronously, then runs cancel,
+  timer and link interrupts through Core026's bounded closer set. Direct session
+  Close and RemoveUser retain synchronous I/O completion for their own claim;
+  this does not add a wait for another caller's already claimed close.
 - FR-008: SS outbound owns a successful Dial result immediately and closes it on
   early failure for TCP/UDP in normal/TimeoutOnly modes. Owned contexts and
   inactivity timers are stopped on return. SS transport retains correct idle,
@@ -138,6 +142,13 @@ safety soak. No Windows execution, production canary/24-48h observation or
 whole-server THP A/B is claimed here.
 
 ## Navigation
+
+The [2026-12-01 callback-lock regression](removal-lock-20261201.md) records a
+candidate fix discovered during Core028 qualification, with its original failing
+test and repeated passing replacement. It does not revise historical rollout claims.
+The [bounded-control-close follow-up](../026-connection-control/ss2-bounded-close-20261201.md)
+separates synchronous claims from blocking interrupts without making RemoveUser
+asynchronous; its new execution gates remain pending until explicitly recorded.
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Tests](tests.md) ·
 [Validation and historical mapping](validation.md) ·

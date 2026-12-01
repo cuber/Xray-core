@@ -166,6 +166,20 @@ func (s *handlerServer) CloseConnections(ctx context.Context, request *CloseConn
 		}
 		return request.AllUsers || users[key]
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, status.FromContextError(err).Err()
+	}
+	scope := "users " + strings.Join(request.Users, ",")
+	if request.AllUsers {
+		scope = "all users"
+	}
+	if len(request.ExcludeUsers) > 0 {
+		scope += " except " + strings.Join(request.ExcludeUsers, ",")
+	}
+	tags := "every inbound"
+	if len(request.Tags) > 0 {
+		tags = strings.Join(request.Tags, ",")
+	}
 
 	type result struct {
 		tag      string
@@ -197,7 +211,16 @@ func (s *handlerServer) CloseConnections(ctx context.Context, request *CloseConn
 	var total proxyman_inbound.ConnectionCounts
 	var pending uint64
 	for range started {
-		r := <-results
+		var r result
+		select {
+		case r = <-results:
+		case <-ctx.Done():
+			// Claimed closes keep running. The buffered result channel lets
+			// their providers finish even after this RPC stops waiting.
+			errors.LogWarning(ctx, "CloseConnections (", request.Reason, "): ", scope, " on ", tags,
+				": ", ctx.Err(), "; already-started closes continue; results unknown")
+			return nil, status.FromContextError(ctx.Err()).Err()
+		}
 		response.Inbounds = append(response.Inbounds, &InboundClosed{Tag: r.tag, Closed: connectionCounts(r.closed), Pending: r.pending, InboundInstanceId: r.instance})
 		total.TCP += r.closed.TCP
 		total.Hy2Connections += r.closed.Hy2Connections
@@ -208,17 +231,6 @@ func (s *handlerServer) CloseConnections(ctx context.Context, request *CloseConn
 	}
 	sort.Slice(response.Inbounds, func(i, j int) bool { return response.Inbounds[i].Tag < response.Inbounds[j].Tag })
 
-	scope := "users " + strings.Join(request.Users, ",")
-	if request.AllUsers {
-		scope = "all users"
-	}
-	if len(request.ExcludeUsers) > 0 {
-		scope += " except " + strings.Join(request.ExcludeUsers, ",")
-	}
-	tags := "every inbound"
-	if len(request.Tags) > 0 {
-		tags = strings.Join(request.Tags, ",")
-	}
 	errors.LogWarning(ctx, "CloseConnections (", request.Reason, "): ", scope, " on ", tags, ": closed tcp ", total.TCP,
 		", hy2 connections ", total.Hy2Connections, ", hy2 streams ", total.Hy2Streams, ", hy2 udp ", total.Hy2UDPSessions,
 		", udp sessions ", total.UDPSessions, ", pending ", pending)

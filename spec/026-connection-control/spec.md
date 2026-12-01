@@ -109,6 +109,13 @@ per user, so that an operator sees what a closure removes and what reconnects.
   overlap; closing happens outside the lock, concurrently, with a two-second bound. A close still running at the
   bound is counted as `pending` and finishes on its own (a TLS close can wait for its close-notify write). The call
   returns within three seconds.
+- SS-2022 UDP uses the same bound: claim every selected session and publish its closing obligation before returning
+  callbacks to the handler. No cancel, timer callback or link interrupt runs inside that claim. A blocked interrupt
+  counts as pending and cannot prevent another session from being claimed/closed. Direct SS2 Close/RemoveUser keep
+  synchronous behavior; overlapping calls still only claim/count once.
+- A canceled/deadline-expired RPC stops waiting and reports the corresponding gRPC context status. A request already
+  canceled before mutation starts claims nothing. Previously claimed closes continue; cancellation is not rollback
+  or proof of completion. Consumers retain pending state and use Core028 same-instance live/closing confirmation.
 - Closing an entry that ends on its own at the same time, or after the inbound was removed, is harmless: the worker's
   retirement is unchanged and repeats the close.
 - Response: per inbound, `closed` (`ConnectionCounts` of the objects selected) and `pending`.
@@ -149,6 +156,8 @@ per user, so that an operator sees what a closure removes and what reconnects.
 - CP-6: an older Core answers `Unimplemented` to both; consumers show "unavailable", never zeros.
 - CP-7: `app/proxyman/command/connections_contract_test.go` drives both RPCs through a real gRPC server on started
   instances, with a default configuration (empty reports) and the feature's state.
+  The [SS2 bounded-close follow-up](ss2-bounded-close-20261201.md) adds blocked-interrupt Handler/RPC and server-body
+  cancellation oracles; execution status is recorded separately from discovery.
 - CP-8: Sidecar spec022 adds `/xray-debug` `connections` and the tokened `POST /xray-control/connections/close`;
   xray-config spec034 adds the Portal node "连接" tab and the user page's action through Auth, a Grafana panel and the
   `connections` acceptance item.

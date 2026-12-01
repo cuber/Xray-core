@@ -75,15 +75,16 @@ func (s *ServerUDPSession) EndDispatch() {
 	s.Unlock()
 }
 
-// shut closes the session and says whether this call did.
-func (s *ServerUDPSession) shut() bool {
+// claimClose fences admission and publishes closing before returning any I/O.
+// Only the successful claimant owns the returned callback.
+func (s *ServerUDPSession) claimClose(match func(string) bool) func() {
 	epoch := s.lifecycleEpoch()
 	epoch.BeginMutation()
 	s.Lock()
-	if s.closed {
+	if s.closed || match != nil && (s.User == nil || !match(s.User.Email)) {
 		s.Unlock()
 		epoch.EndMutation()
-		return false
+		return nil
 	}
 	s.closed = true
 	timer, cancel := s.timer, s.cancel
@@ -94,22 +95,33 @@ func (s *ServerUDPSession) shut() bool {
 	link := s.link.Swap(nil)
 	s.Unlock()
 	epoch.EndMutation()
-	if cancel != nil {
-		cancel()
+	return func() {
+		if cancel != nil {
+			cancel()
+		}
+		if timer != nil {
+			timer.SetTimeout(0)
+		}
+		if link != nil {
+			common.Interrupt(link.Reader)
+			common.Interrupt(link.Writer)
+		}
+		epoch.BeginMutation()
+		s.Lock()
+		s.closeFinished = true
+		s.retireLocked()
+		s.Unlock()
+		epoch.EndMutation()
 	}
-	if timer != nil {
-		timer.SetTimeout(0)
+}
+
+// shut retains synchronous Close/RemoveUser semantics outside control-plane closes.
+func (s *ServerUDPSession) shut() bool {
+	close := s.claimClose(nil)
+	if close == nil {
+		return false
 	}
-	if link != nil {
-		common.Interrupt(link.Reader)
-		common.Interrupt(link.Writer)
-	}
-	epoch.BeginMutation()
-	s.Lock()
-	s.closeFinished = true
-	s.retireLocked()
-	s.Unlock()
-	epoch.EndMutation()
+	close()
 	return true
 }
 

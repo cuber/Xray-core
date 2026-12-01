@@ -210,20 +210,27 @@ func (i *MultiUserInbound) ClosingUserSessions() map[string]uint64 {
 	return counts
 }
 
-// CloseUserSessions closes the live UDP sessions whose user's email matches and returns how many
-// it closed (Core spec026 R3); the client's next packet starts a new session.
-func (i *MultiUserInbound) CloseUserSessions(match func(email string) bool) uint64 {
-	var closed uint64
+// ClaimUserSessions synchronously fences selected sessions and returns their I/O
+// callbacks for the handler's bounded close. Closing remains observable until
+// both the callback and all session-owned work finish.
+func (i *MultiUserInbound) ClaimUserSessions(match func(email string) bool) []func() {
+	var closers []func()
 	i.udpSessions.sessions.Range(func(_ uint64, s *ServerUDPSession) bool {
-		s.Lock()
-		selected := !s.closed && s.User != nil && match(s.User.Email)
-		s.Unlock()
-		if selected && s.shut() {
-			closed++
+		if close := s.claimClose(match); close != nil {
+			closers = append(closers, close)
 		}
 		return true
 	})
-	return closed
+	return closers
+}
+
+// CloseUserSessions retains its synchronous behavior for direct callers.
+func (i *MultiUserInbound) CloseUserSessions(match func(email string) bool) uint64 {
+	closers := i.ClaimUserSessions(match)
+	for _, close := range closers {
+		close()
+	}
+	return uint64(len(closers))
 }
 
 // GetUser implements proxy.UserManager.GetUser()
