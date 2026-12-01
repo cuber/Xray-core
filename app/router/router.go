@@ -116,20 +116,64 @@ func (r *Router) pickRoute(ctx routing.Context, user *userEvaluation, view *user
 	if r.script != nil {
 		return r.script.pickRoute(ctx)
 	}
-
-	originalCtx := ctx
-	rule, ctx, err := r.pickRouteWithUser(ctx, user, view)
+	rule, ctx, tag, err := r.selectRoute(ctx, user, view)
 	if err != nil {
 		return nil, err
 	}
+	return &Route{Context: ctx, outboundTag: tag, ruleTag: rule.RuleTag, rule: rule.Config}, nil
+}
+
+// PickRouteTags is an optional Dispatcher fast path, not an extension of the
+// stable routing.Router/Context contracts. Both public entry points defend input.
+func (r *Router) PickRouteTags(ctx routing.Context) (string, string, error) {
+	raw := ctx.GetUser()
+	if userroute.IsStructured(raw) {
+		return r.pickStructuredRouteTags(ctx, raw)
+	}
+	return r.pickRouteTags(ctx, &userEvaluation{raw: raw}, nil)
+}
+
+// RouteTagOwner prevents a wrapper's promoted methods from bypassing its own
+// PickRoute override. Dispatcher checks identity once at initialization.
+func (r *Router) RouteTagOwner() routing.Router { return r }
+
+func (r *Router) pickStructuredRouteTags(ctx routing.Context, raw string) (string, string, error) {
+	var view userroute.View
+	if state := view.Parse(raw); state != userroute.Valid {
+		return "", "", errors.New("invalid routing user identity: ", state.Err()).Base(routing.ErrRouteDropped)
+	}
+	return r.pickRouteTags(ctx, &userEvaluation{raw: raw}, &view)
+}
+
+func (r *Router) pickRouteTags(ctx routing.Context, user *userEvaluation, view *userroute.View) (string, string, error) {
+	if r.script != nil {
+		route, err := r.script.pickRoute(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		return route.GetOutboundTag(), route.GetRuleTag(), nil
+	}
+	rule, _, tag, err := r.selectRoute(ctx, user, view)
+	if err != nil {
+		return "", "", err
+	}
+	return tag, rule.RuleTag, nil
+}
+
+func (r *Router) selectRoute(ctx routing.Context, user *userEvaluation, view *userroute.View) (*Rule, routing.Context, string, error) {
+	originalCtx := ctx
+	rule, ctx, err := r.pickRouteWithUser(ctx, user, view)
+	if err != nil {
+		return nil, ctx, "", err
+	}
 	tag, err := r.pickTag(rule)
 	if err != nil {
-		return nil, err
+		return nil, ctx, "", err
 	}
 	if rule.Webhook != nil {
 		rule.Webhook.Fire(originalCtx, tag)
 	}
-	return &Route{Context: ctx, outboundTag: tag, ruleTag: rule.RuleTag, rule: rule.Config}, nil
+	return rule, ctx, tag, nil
 }
 
 // AddRule implements routing.Router.
@@ -194,6 +238,7 @@ func (r *Router) reloadRules(config *Config, shouldAppend bool, newWebhook func(
 		}
 		rr := &Rule{
 			Condition: cond,
+			userPlan:  compileUserRulePlan(cond),
 			Tag:       rule.GetTag(),
 			RuleTag:   rule.GetRuleTag(),
 			Config:    rule,
@@ -327,8 +372,50 @@ func (r *Router) pickRouteWithUser(ctx routing.Context, user *userEvaluation, vi
 }
 
 func matchUserRules(rules []*Rule, ctx routing.Context, user *userEvaluation, view *userroute.View) *Rule {
+	if view != nil {
+		return matchStructuredUserRules(rules, ctx, user.raw, view)
+	}
+	hookUserRoutePass()
 	for _, rule := range rules {
-		if applyUserView(rule.Condition, ctx, user, view) {
+		hookUserRouteRule()
+		plan := rule.userPlan
+		if plan == nil {
+			if rule.Condition.Apply(ctx) {
+				return rule
+			}
+		} else if plan.exact != nil {
+			if _, found := plan.exact[user.raw]; found && user.raw != "" {
+				return rule
+			}
+		} else if plan.single != nil {
+			if plan.single.applyLegacy(user) {
+				return rule
+			}
+		} else if plan.applyLegacy(ctx, user) {
+			return rule
+		}
+	}
+	return nil
+}
+
+func matchStructuredUserRules(rules []*Rule, ctx routing.Context, user string, view *userroute.View) *Rule {
+	hookUserRoutePass()
+	for _, rule := range rules {
+		hookUserRouteRule()
+		plan := rule.userPlan
+		if plan == nil {
+			if rule.Condition.Apply(ctx) {
+				return rule
+			}
+		} else if plan.exact != nil {
+			if _, found := plan.exact[user]; found && user != "" {
+				return rule
+			}
+		} else if plan.single != nil {
+			if plan.single.err == nil && plan.single.applyView(user, view) {
+				return rule
+			}
+		} else if plan.applyView(ctx, user, view) {
 			return rule
 		}
 	}

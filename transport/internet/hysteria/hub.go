@@ -75,16 +75,21 @@ func (h *httpHandler) AuthHTTP(w http.ResponseWriter, r *http.Request) bool {
 		}
 
 		if user != nil || ok {
+			if user != nil {
+				userRouteAuthAfterLookup(h, user)
+			}
 			h.auth = true
 			h.user = user
 			if user != nil {
 				h.quicStats.SetUser(quicrecovery.Conn(h.conn), user.Email)
+				userRouteAuthAfterPublish(h, user)
 				if current := h.validator.GetByEmail(user.Email); current == nil || current.Email != user.Email {
 					h.auth = false
 					h.user = nil
 					_ = h.conn.CloseWithError(closeErrCodeOK, "authenticated identity was revoked")
 					return true
 				}
+				userRouteAuthAfterValidation(h, user)
 				h.negotiateRelays(user, r.Header.Get(HeaderRelay))
 			}
 

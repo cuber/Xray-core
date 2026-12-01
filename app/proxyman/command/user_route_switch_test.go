@@ -110,7 +110,7 @@ func cloneUserRouteMap(t *testing.T, value map[string]any) map[string]any {
 	return result
 }
 
-func newUserRouteSwitchFixture(t *testing.T, kind string) *userRouteSwitchFixture {
+func newUserRouteSwitchFixture(t *testing.T, kind string, extra ...func(map[string]any)) *userRouteSwitchFixture {
 	t.Helper()
 	f := new(userRouteSwitchFixture)
 	var outbound, apiAddress string
@@ -220,6 +220,9 @@ func newUserRouteSwitchFixture(t *testing.T, kind string) *userRouteSwitchFixtur
 		config["inbounds"], config["outbounds"] = inbounds, outbounds
 		config["routing"].(map[string]any)["domainStrategy"] = "AsIs"
 		config["routing"].(map[string]any)["rules"] = rules
+		for _, mutate := range extra {
+			mutate(config)
+		}
 	})
 	if kind == "anytls" {
 		f.doors["frank"] = anytlsDoor
@@ -302,7 +305,8 @@ func (f *userRouteSwitchFixture) closeIdentity(t *testing.T, email string) {
 	defer cancel()
 	request := &handlercmd.GetConnectionsRequest{Tags: []string{f.tag}, Users: []string{email}, UserRows: true, IncludeClosingUsers: true}
 	before, err := f.api.GetConnections(ctx, request)
-	if err != nil || len(before.GetInbounds()) != 1 || !before.Inbounds[0].GetCloseState().GetAvailable() {
+	if err != nil || before.GetInstanceId() == "" || len(before.GetInbounds()) != 1 || before.Inbounds[0].GetInboundInstanceId() == "" ||
+		!before.Inbounds[0].GetCloseState().GetAvailable() || before.Inbounds[0].GetTruncated() || before.Inbounds[0].GetCloseState().GetTruncated() {
 		t.Fatalf("closing unavailable: %v %v", before, err)
 	}
 	instance, inbound := before.InstanceId, before.Inbounds[0].InboundInstanceId
@@ -318,7 +322,7 @@ func (f *userRouteSwitchFixture) closeIdentity(t *testing.T, email string) {
 			t.Fatalf("closing proof lost instance: %v %v", after, err)
 		}
 		row := after.Inbounds[0]
-		if row.GetCloseState().GetAvailable() && len(row.Users) == 0 && len(row.CloseState.Users) == 0 {
+		if row.GetCloseState().GetAvailable() && !row.GetTruncated() && !row.GetCloseState().GetTruncated() && len(row.Users) == 0 && len(row.CloseState.Users) == 0 {
 			return
 		}
 		if ctx.Err() != nil {

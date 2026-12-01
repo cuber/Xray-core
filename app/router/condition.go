@@ -217,8 +217,15 @@ func CompileUserMatcher(users []string) (*UserMatcher, error) {
 	var groups map[string][]userroute.Group
 	if len(clauses) > 0 {
 		groups = make(map[string][]userroute.Group)
-		slices.SortFunc(clauses, func(a, b clause) int { return strings.Compare(a.expression, b.expression) })
+		hookUserRouteCompileSort()
+		slices.SortFunc(clauses, func(a, b clause) int {
+			hookUserRouteCompileComparison()
+			return strings.Compare(a.expression, b.expression)
+		})
 		for i, clause := range clauses {
+			if i > 0 {
+				hookUserRouteCompileAdjacent()
+			}
 			if i > 0 && clause.expression == clauses[i-1].expression {
 				continue
 			}
@@ -251,16 +258,6 @@ type userEvaluation struct {
 	landingKnown bool
 }
 
-func (u *userEvaluation) legacyLanding() string {
-	if !u.landingKnown {
-		u.landingKnown = true
-		if at := strings.LastIndexByte(u.raw, '@'); at >= 0 {
-			u.landing = strings.ToLower(u.raw[at+1:])
-		}
-	}
-	return u.landing
-}
-
 func (v *UserMatcher) applyLegacy(u *userEvaluation) bool {
 	user := u.raw
 	if user == "" || v.err != nil {
@@ -269,14 +266,21 @@ func (v *UserMatcher) applyLegacy(u *userEvaluation) bool {
 	if _, found := v.user[user]; found {
 		return true
 	}
-	if len(v.emailDomain) > 0 {
-		if _, found := v.emailDomain[u.legacyLanding()]; found {
+	if len(v.emailDomain) > 0 || len(v.groups) > 0 {
+		if !u.landingKnown {
+			u.landingKnown = true
+			if at := strings.LastIndexByte(user, '@'); at >= 0 {
+				u.landing = strings.ToLower(user[at+1:])
+			}
+		}
+		if _, found := v.emailDomain[u.landing]; found {
 			return true
 		}
-	}
-	if len(v.groups) > 0 {
-		if landing := u.legacyLanding(); landing != "" {
-			for _, group := range v.groups[landing] {
+		if landing := u.landing; len(v.groups) > 0 && landing != "" {
+			bucket := v.groups[landing]
+			hookUserRouteBucket(landing, len(bucket))
+			for _, group := range bucket {
+				hookUserRouteLegacyGroup()
 				if len(group.Attributes) == 0 {
 					return true
 				}
@@ -303,14 +307,20 @@ func (v *UserMatcher) applyView(user string, view *userroute.View) bool {
 	if _, found := v.user[user]; found {
 		return true
 	}
-	landing := view.Landing()
-	if _, found := v.emailDomain[landing]; found {
-		return true
-	}
-	for _, key := range [2]string{"", landing} {
-		for _, group := range v.groups[key] {
-			if group.Match(view) {
-				return true
+	if len(v.emailDomain) > 0 || len(v.groups) > 0 {
+		landing := view.Landing()
+		if _, found := v.emailDomain[landing]; found {
+			return true
+		}
+		if len(v.groups) > 0 {
+			for _, key := range [2]string{"", landing} {
+				bucket := v.groups[key]
+				hookUserRouteBucket(key, len(bucket))
+				for _, group := range bucket {
+					if group.Match(view) {
+						return true
+					}
+				}
 			}
 		}
 	}
@@ -320,27 +330,6 @@ func (v *UserMatcher) applyView(user string, view *userroute.View) bool {
 		}
 	}
 	return false
-}
-
-// applyUserView is private to the built-in router. It preserves the concrete DNS
-// context used by process/sniffing conditions and never wraps the stable Context.
-func applyUserView(condition Condition, ctx routing.Context, user *userEvaluation, view *userroute.View) bool {
-	switch c := condition.(type) {
-	case *UserMatcher:
-		if view == nil {
-			return c.applyLegacy(user)
-		}
-		return c.err == nil && c.applyView(user.raw, view)
-	case *ConditionChan:
-		for _, child := range *c {
-			if !applyUserView(child, ctx, user, view) {
-				return false
-			}
-		}
-		return true
-	default:
-		return condition.Apply(ctx)
-	}
 }
 
 type InboundTagMatcher struct {

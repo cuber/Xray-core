@@ -4,6 +4,7 @@ import (
 	"context"
 	stdnet "net"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/xtls/xray-core/common/net"
@@ -107,6 +108,10 @@ func TestUserRouteClosingWaitsForChildrenAndCallback(t *testing.T) {
 }
 
 func TestUserRouteClosingRemainsVisibleAcrossRepeatedClose(t *testing.T) {
+	synctest.Test(t, testUserRouteClosingRemainsVisibleAcrossRepeatedClose)
+}
+
+func testUserRouteClosingRemainsVisibleAcrossRepeatedClose(t *testing.T) {
 	epoch := new(session.LifecycleEpoch)
 	w := &tcpWorker{ownership: streamOwnership{epoch: epoch}}
 	h := &AlwaysOnInboundHandler{workers: []worker{w}, epoch: epoch}
@@ -134,11 +139,8 @@ func TestUserRouteClosingRemainsVisibleAcrossRepeatedClose(t *testing.T) {
 		t.Fatalf("repeated close falsely implied completion: %+v", r.ClosingUsers)
 	}
 	close(conn.release)
-	deadline := time.Now().Add(time.Second)
-	for len(w.ownership.entries()) != 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("callback obligation leaked")
-		}
-		time.Sleep(time.Millisecond)
+	synctest.Wait()
+	if len(w.ownership.entries()) != 0 {
+		t.Fatal("callback obligation leaked")
 	}
 }

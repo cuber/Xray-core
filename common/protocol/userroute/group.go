@@ -50,8 +50,11 @@ func ParseGroup(expression string) (Group, error) {
 			if status := token(value, MaxValueBytes, true); status != Valid {
 				return Group{}, status.Err()
 			}
-			if len(group.Attributes) > 0 && (key < previous.Key || key == previous.Key && value <= previous.Value) {
-				return Group{}, Noncanonical.Err()
+			if len(group.Attributes) > 0 {
+				order := compareTokens(key, previous.Key, true)
+				if order < 0 || order == 0 && compareTokens(value, previous.Value, false) <= 0 {
+					return Group{}, Noncanonical.Err()
+				}
 			}
 			previous = Atom{key, value}
 			group.Attributes = append(group.Attributes, previous)
@@ -66,6 +69,7 @@ func ParseGroup(expression string) (Group, error) {
 }
 
 func (g *Group) Match(view *View) bool {
+	hookGroup()
 	if view.status != Plain && view.status != Valid {
 		return false
 	}
@@ -73,6 +77,7 @@ func (g *Group) Match(view *View) bool {
 		return false
 	}
 	for _, atom := range g.Attributes {
+		hookPredicate()
 		if !view.Has(atom.Key, atom.Value) {
 			return false
 		}

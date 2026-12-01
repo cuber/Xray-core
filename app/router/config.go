@@ -18,6 +18,7 @@ type Rule struct {
 	Condition Condition
 	Webhook   *WebhookNotifier
 	Config    *RoutingRule
+	userPlan  *userRulePlan
 }
 
 // GetTag is the rule's tag, or its balancer's pick at that balancer's level only. Routing resolves a

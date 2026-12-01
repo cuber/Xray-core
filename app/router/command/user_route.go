@@ -23,9 +23,8 @@ func (s *routingServer) GetUserMatcherInfo(context.Context, *GetUserMatcherInfoR
 	state := p.UserMatchers()
 	return &GetUserMatcherInfoResponse{
 		GrammarVersion: 1, StrictAdmission: true, TypedAndOr: true, LegacyDomainAlias: true,
-		Limits: &UserMatcherLimits{SuffixBytes: userroute.MaxSuffixBytes, LandingBytes: userroute.MaxLandingBytes, Keys: userroute.MaxKeys, ValuesPerKey: userroute.MaxValuesPerKey, KeyBytes: userroute.MaxKeyBytes, ValueBytes: userroute.MaxValueBytes, AlternativeBytes: userroute.MaxAlternativeBytes, AtomsPerAlternative: userroute.MaxAtoms, TypedAlternativesPerRule: userroute.MaxAlternatives},
-		// Revocation remains unavailable until every lifecycle qualification passes.
-		RevocationVersion: 0, InstanceId: s.instanceID, RulesGeneration: state.Generation,
+		Limits:            &UserMatcherLimits{SuffixBytes: userroute.MaxSuffixBytes, LandingBytes: userroute.MaxLandingBytes, Keys: userroute.MaxKeys, ValuesPerKey: userroute.MaxValuesPerKey, KeyBytes: userroute.MaxKeyBytes, ValueBytes: userroute.MaxValueBytes, AlternativeBytes: userroute.MaxAlternativeBytes, AtomsPerAlternative: userroute.MaxAtoms, TypedAlternativesPerRule: userroute.MaxAlternatives},
+		RevocationVersion: 1, InstanceId: s.instanceID, RulesGeneration: state.Generation,
 		StructuredRules: state.StructuredRules, Alternatives: state.Alternatives, Atoms: state.Atoms,
 		IdentityLowerProfile: "go-strings-tolower/" + unicode.Version, RouteEngine: state.Engine,
 	}, nil

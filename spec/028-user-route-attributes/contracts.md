@@ -3,7 +3,9 @@
 Status: **Implementing**, 2026-12-01. Parent: [spec.md](spec.md). The operator
 authorized implementation, local commits and isolated candidate builds, not
 production activation. C5's additive messages are generated; the current candidate
-deliberately reports `revocation_version=0` pending complete qualification.
+now reports `revocation_version=1` after the deterministic C3/C4, real protocol,
+UDS/XUDP and exact-filter local qualification. Combined candidate release gates
+remain separate; no consumer activation or production deployment is implied.
 See [implementation.md](implementation.md) for actual evidence and remaining gates.
 
 ## C1: Canonical Identity And Collision Key
@@ -149,6 +151,15 @@ QUIC objects, SS2 UDP and XUDP, including detached/initializing work.
 Automatic AnyTLS/SS2 user-removal cleanup must preserve the same ownership evidence
 until work retires if it would otherwise vanish from live rows early. This adds
 visibility, not a new automatic close trigger or duplicate-close accounting.
+
+SS2 control close must synchronously claim/mark closing before scheduling I/O;
+wrapping the entire old CloseUserSessions call in a goroutine leaves a claim gap
+and is not sufficient. Keep the obligation through blocked Interrupt, late link
+cleanup, response retirement and owned children, irrespective of RPC cancellation.
+Raw-UDP closing availability requires both the claim contract and closing getter;
+a live-only legacy provider may still report live counts but cannot prove C4 zero.
+See the [bounded-close follow-up](../026-connection-control/ss2-bounded-close-20261201.md)
+for the pending source-bound red/green and owning regression gates.
 
 Store metadata on actual active/closing objects, not an ever-growing user history or a
 TTL cache. A blocked closer stays visible until it actually finishes; TTL expiry is not

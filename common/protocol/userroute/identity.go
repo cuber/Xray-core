@@ -79,13 +79,29 @@ type View struct {
 	facts      [MaxFacts]factSpan
 }
 
+type searchSite uint8
+
+const (
+	searchRecognitionSemi searchSite = iota
+	searchRecognitionAt
+	searchRecognitionSuffix
+	searchParseAt
+	searchValidateAt
+	searchLanding
+	searchAttributeEnd
+	searchKeyEnd
+	searchValueEnd
+	searchSiteCount
+)
+
 func IsStructured(raw string) bool {
-	semi := strings.IndexByte(raw, ';')
+	hookRecognition()
+	semi := indexByte(raw, ';', searchRecognitionSemi)
 	if semi < 0 {
 		return false
 	}
-	at := strings.LastIndexByte(raw, '@')
-	return at >= 0 && (semi > at || strings.IndexByte(raw[at+1:], ';') >= 0)
+	at := lastIndexByte(raw, '@', searchRecognitionAt)
+	return at >= 0 && (semi > at || indexByte(raw[at+1:], ';', searchRecognitionSuffix) >= 0)
 }
 
 // Validate leaves legacy identities untouched and allocates no fact array.
@@ -93,12 +109,13 @@ func Validate(raw string) error {
 	if !IsStructured(raw) {
 		return nil
 	}
-	return scan(raw, strings.LastIndexByte(raw, '@')+1, nil).Err()
+	return scan(raw, lastIndexByte(raw, '@', searchValidateAt)+1, nil).Err()
 }
 
 func (v *View) Parse(raw string) Status {
+	hookParse()
 	v.raw = raw
-	v.start = strings.LastIndexByte(raw, '@') + 1
+	v.start = lastIndexByte(raw, '@', searchParseAt) + 1
 	v.count = 0
 	v.landingEnd = 0
 	if !IsStructured(raw) {
@@ -151,10 +168,12 @@ func (v *View) Has(key, value string) bool {
 
 // The count is used by the deterministic complexity gate, not exported metrics.
 func (v *View) find(key, value string) (bool, int) {
+	hookMembership()
 	lo, hi := 0, v.FactCount()
 	comparisons := 0
 	for lo < hi {
 		comparisons++
+		hookTuple()
 		mid := lo + (hi-lo)/2
 		k, val := v.Fact(mid)
 		order := strings.Compare(k, key)
@@ -181,6 +200,7 @@ func token(s string, max int, dot bool) Status {
 		return LimitExceeded
 	}
 	for i := range len(s) {
+		hookTokenByte()
 		c := s[i]
 		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || dot && c == '.' {
 			continue
@@ -194,10 +214,11 @@ func token(s string, max int, dot bool) Status {
 }
 
 func scan(raw string, start int, view *View) Status {
+	hookScan(view != nil)
 	if len(raw)-start > MaxSuffixBytes {
 		return LimitExceeded
 	}
-	landingEnd := start + strings.IndexByte(raw[start:], ';')
+	landingEnd := start + indexByte(raw[start:], ';', searchLanding)
 	if status := token(raw[start:landingEnd], MaxLandingBytes, true); status != Valid {
 		return status
 	}
@@ -208,10 +229,10 @@ func scan(raw string, start int, view *View) Status {
 	keys, facts := 0, 0
 	for pos := landingEnd + 1; ; {
 		end := len(raw)
-		if semi := strings.IndexByte(raw[pos:], ';'); semi >= 0 {
+		if semi := indexByte(raw[pos:], ';', searchAttributeEnd); semi >= 0 {
 			end = pos + semi
 		}
-		eq := strings.IndexByte(raw[pos:end], '=')
+		eq := indexByte(raw[pos:end], '=', searchKeyEnd)
 		if eq < 0 {
 			return InvalidSyntax
 		}
@@ -220,7 +241,7 @@ func scan(raw string, start int, view *View) Status {
 		if status := token(key, MaxKeyBytes, false); status != Valid {
 			return status
 		}
-		if keys > 0 && key <= previousKey {
+		if keys > 0 && compareTokens(key, previousKey, true) <= 0 {
 			return Noncanonical
 		}
 		keys++
@@ -232,14 +253,14 @@ func scan(raw string, start int, view *View) Status {
 		values := 0
 		for valueStart := keyEnd + 1; ; {
 			valueEnd := end
-			if comma := strings.IndexByte(raw[valueStart:end], ','); comma >= 0 {
+			if comma := indexByte(raw[valueStart:end], ',', searchValueEnd); comma >= 0 {
 				valueEnd = valueStart + comma
 			}
 			value := raw[valueStart:valueEnd]
 			if status := token(value, MaxValueBytes, true); status != Valid {
 				return status
 			}
-			if values > 0 && value <= previousValue {
+			if values > 0 && compareTokens(value, previousValue, false) <= 0 {
 				return Noncanonical
 			}
 			values++
@@ -248,6 +269,7 @@ func scan(raw string, start int, view *View) Status {
 			}
 			previousValue = value
 			if view != nil {
+				hookFactWrite()
 				view.facts[facts] = factSpan{uint16(pos - start), uint16(keyEnd - start), uint16(valueStart - start), uint16(valueEnd - start)}
 				view.count = uint16(facts + 1)
 			}

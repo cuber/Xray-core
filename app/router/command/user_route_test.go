@@ -14,7 +14,7 @@ func TestUserRouteCompiledGenerationOverGRPC(t *testing.T) {
 	client, _ := contractRPCClient(t, []*router.RoutingRule{rule})
 	ctx := context.Background()
 	info, err := client.GetUserMatcherInfo(ctx, &GetUserMatcherInfoRequest{})
-	if err != nil || info.GrammarVersion != 1 || !info.StrictAdmission || !info.TypedAndOr || info.StructuredRules != 1 || info.Alternatives != 2 || info.Atoms != 4 || info.RouteEngine != "builtin" || info.Limits.SuffixBytes != 512 {
+	if err != nil || info.GrammarVersion != 1 || info.RevocationVersion != 1 || !info.StrictAdmission || !info.TypedAndOr || info.StructuredRules != 1 || info.Alternatives != 2 || info.Atoms != 4 || info.RouteEngine != "builtin" || info.Limits.SuffixBytes != 512 {
 		t.Fatalf("capability: %v %v", info, err)
 	}
 	before, err := client.ListRule(ctx, &ListRuleRequest{})

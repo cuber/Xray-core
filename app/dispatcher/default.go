@@ -3,6 +3,7 @@ package dispatcher
 import (
 	"context"
 	goerrors "errors"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -95,10 +96,17 @@ func (r *cachedReader) Interrupt() {
 type DefaultDispatcher struct {
 	ohm           outbound.Manager
 	router        routing.Router
+	tagRouter     routeTagPicker
 	policy        policy.Manager
 	stats         stats.Manager
 	domainTraffic stats.DomainTrafficManager
 	fdns          dns.FakeDNSEngine
+}
+
+// A built-in router can avoid materializing an otherwise unused Route context.
+type routeTagPicker interface {
+	PickRouteTags(routing.Context) (string, string, error)
+	RouteTagOwner() routing.Router
 }
 
 func init() {
@@ -120,6 +128,10 @@ func init() {
 func (d *DefaultDispatcher) Init(config *Config, om outbound.Manager, router routing.Router, pm policy.Manager, sm stats.Manager) error {
 	d.ohm = om
 	d.router = router
+	d.tagRouter = nil
+	if picker, ok := router.(routeTagPicker); ok && reflect.TypeOf(router).Comparable() && picker.RouteTagOwner() == router {
+		d.tagRouter = picker
+	}
 	d.policy = pm
 	d.stats = sm
 	if domainTraffic, ok := sm.(stats.DomainTrafficManager); ok && domainTraffic.DomainTrafficEnabled() {
@@ -519,14 +531,27 @@ func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.
 			return
 		}
 	} else if d.router != nil {
-		if route, err := d.router.PickRoute(routingLink); err == nil {
-			outTag := route.GetOutboundTag()
+		var outTag, ruleTag string
+		var err error
+		var route routing.Route
+		if d.tagRouter != nil {
+			outTag, ruleTag, err = d.tagRouter.PickRouteTags(routingLink)
+		} else {
+			route, err = d.router.PickRoute(routingLink)
+			if err == nil {
+				outTag = route.GetOutboundTag()
+			}
+		}
+		if err == nil {
 			if h := d.ohm.GetHandler(outTag); h != nil {
+				if route != nil {
+					ruleTag = route.GetRuleTag()
+				}
 				isPickRoute = 2
-				if route.GetRuleTag() == "" {
+				if ruleTag == "" {
 					errors.LogInfo(ctx, "taking detour [", outTag, "] for [", destination, "]")
 				} else {
-					errors.LogInfo(ctx, "Hit route rule: [", route.GetRuleTag(), "] so taking detour [", outTag, "] for [", destination, "]")
+					errors.LogInfo(ctx, "Hit route rule: [", ruleTag, "] so taking detour [", outTag, "] for [", destination, "]")
 				}
 				handler = h
 			} else {

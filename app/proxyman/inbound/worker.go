@@ -41,7 +41,7 @@ type acceptedConnection struct {
 	conn          stat.Connection
 	cancel        context.CancelFunc
 	owner         *streamOwnership
-	children      uint32
+	dispatchState atomic.Uint64
 	retiring      bool
 	retired       bool
 	closeFinished bool
@@ -56,6 +56,10 @@ type acceptedConnection struct {
 }
 
 type connKind uint8
+
+// The high bit permanently closes child admission; the remaining bits retain
+// outstanding children even after the protocol callback has returned.
+const dispatchClosed uint64 = 1 << 63
 
 const (
 	connTCP connKind = iota
@@ -106,11 +110,16 @@ type carrierDispatcher interface {
 }
 
 func (d *boundDispatcher) observe(ctx context.Context, dest net.Destination) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	if d.entry.closing.Load() {
 		return context.Canceled
+	}
+	if d.validated.Load() {
+		// Normal children enter DefaultDispatcher's cancellation/admission fence.
+		// Mux carriers inherit this context and join their children there as well.
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	inbound := session.InboundFromContext(ctx)
 	if inbound == nil || inbound.User == nil || inbound.User.Email == "" {
@@ -121,7 +130,9 @@ func (d *boundDispatcher) observe(ctx context.Context, dest net.Destination) err
 			d.entry.carrier.CompareAndSwap(uint32(mux.NoCarrier), uint32(carrier))
 		}
 	}
-	d.entry.bind(inbound.User.Email)
+	if d.entry.email.Load() == nil {
+		d.entry.bind(inbound.User.Email)
+	}
 	if !d.validated.Load() && d.manager != nil {
 		current := d.manager.GetUser(ctx, d.entry.user())
 		if current == nil || current.Email != d.entry.user() {
@@ -248,6 +259,7 @@ func (s *streamOwnership) accept(parent context.Context, conn stat.Connection) (
 func (s *streamOwnership) retire(entry *acceptedConnection) {
 	s.epoch.BeginMutation()
 	s.mu.Lock()
+	entry.dispatchState.Or(dispatchClosed)
 	entry.retiring = true
 	s.mu.Unlock()
 	s.epoch.EndMutation()
@@ -262,7 +274,7 @@ func (s *streamOwnership) retire(entry *acceptedConnection) {
 }
 
 func (s *streamOwnership) finishLocked(entry *acceptedConnection) {
-	if entry.finished || !entry.retired || entry.children != 0 || entry.closing.Load() && !entry.closeFinished {
+	if entry.finished || !entry.retired || entry.dispatchState.Load()&^dispatchClosed != 0 || entry.closing.Load() && !entry.closeFinished {
 		return
 	}
 	entry.finished = true
@@ -283,25 +295,28 @@ func (e *acceptedConnection) BeginDispatch() bool {
 	if e.owner == nil {
 		return !e.closing.Load()
 	}
-	e.owner.epoch.BeginMutation()
-	defer e.owner.epoch.EndMutation()
-	e.owner.mu.Lock()
-	defer e.owner.mu.Unlock()
-	if e.retiring || e.retired || e.closing.Load() || e.owner.closed {
-		return false
+	for state := e.dispatchState.Load(); ; state = e.dispatchState.Load() {
+		if state&dispatchClosed != 0 || state == dispatchClosed-1 {
+			return false
+		}
+		if e.dispatchState.CompareAndSwap(state, state+1) {
+			return true
+		}
 	}
-	e.children++
-	return true
 }
 
 func (e *acceptedConnection) EndDispatch() {
 	if e.owner == nil {
 		return
 	}
+	// Only a closed gate's last child can change the observable registry. Live
+	// child counts are not control-plane fields and need no global epoch mutation.
+	if e.dispatchState.Add(^uint64(0)) != dispatchClosed {
+		return
+	}
 	e.owner.epoch.BeginMutation()
 	defer e.owner.epoch.EndMutation()
 	e.owner.mu.Lock()
-	e.children--
 	e.owner.finishLocked(e)
 	e.owner.mu.Unlock()
 }
@@ -331,6 +346,7 @@ func (s *streamOwnership) claim(match func(email string) bool) []*acceptedConnec
 			continue
 		}
 		if entry.closing.CompareAndSwap(false, true) {
+			entry.dispatchState.Or(dispatchClosed)
 			claimed = append(claimed, entry)
 		}
 	}
@@ -345,12 +361,13 @@ func (s *streamOwnership) stop() error {
 		<-done
 		return nil
 	}
-	s.closed = true
 	s.closeDone = make(chan struct{})
 	connections := make([]*acceptedConnection, 0, len(s.active))
 	for entry := range s.active {
+		entry.dispatchState.Or(dispatchClosed)
 		connections = append(connections, entry)
 	}
+	s.closed = true
 	hub := s.hub
 	s.mu.Unlock()
 	defer close(s.closeDone)
@@ -483,6 +500,8 @@ func (w *tcpWorker) process(ctx context.Context, conn stat.Connection, dispatche
 	content.SniffingRequest = w.sniffingRequest
 	ctx = session.ContextWithContent(ctx, content)
 
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	if err := w.proxy.Process(ctx, net.Network_TCP, conn, dispatcher); err != nil {
 		errors.LogInfoInner(ctx, err, "connection ends")
 	}
@@ -909,6 +928,8 @@ func (w *dsWorker) processWithDispatcher(ctx context.Context, conn stat.Connecti
 	content.SniffingRequest = w.sniffingRequest
 	ctx = session.ContextWithContent(ctx, content)
 
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	if err := w.proxy.Process(ctx, net.Network_UNIX, conn, dispatcher); err != nil {
 		errors.LogInfoInner(ctx, err, "connection ends")
 	}

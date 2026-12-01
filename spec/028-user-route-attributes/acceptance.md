@@ -30,6 +30,9 @@ pass these rows.
 | D13 | AsIs / IPOnDemand / IPIfNonMatch, fallback and SkipDNSResolve; exact lookup count, including DNS second-pass routing | `TestUserRouteDNSPolicyAndRetry`, 24 deterministic cases |
 | D14 | Alternate attrs while typed rules publish; no stale user frame, mixed raw/compiled generation or mutation on rejection | `TestUserRouteConcurrentTypedReload`, four readers x 500 picks / 100 replacements |
 | D15 | SS2 sing-mux over h2mux/smux/yamux: old flow survives removal, old carrier refuses new work, close joins it, fresh carrier with unchanged key gets the new typed route | `common/mux/singmux: TestUserRouteDynamicSingMux`, three native client variants |
+| D16 | Native VLESS XUDP over TCP/UDS, active/detached GlobalID conflict preserves old object, targeted retirement then same-credential new-route reattachment | `TestUserRouteNativeXUDPAttributeReattachment` |
+| D17 | Automatic protocol removal: positive old owner, same-instance nontruncated zero, no old forwarding and unrelated original TCP/UDP continue | `TestUserRouteAutomaticRemovalVisibility`; blocked protocol callbacks are separate proxy qualification tests |
+| D18 | Actual old executable lacks capability; one original gRPC channel re-negotiates a new Core at the same endpoint, with fresh runtime instance IDs | `TestUserRouteOlderCoreReconnect`, explicit frozen executable opt-in |
 
 ### Per-Transition Procedure
 
@@ -68,28 +71,28 @@ requirement. Broader owning regressions must run alongside the focused family.
 | 008/012 | Reserved-shape static inventory and old matching regressions | Partial/consumer: live inventory and old-Core activation-negative controls |
 | 013 | Compiled buckets, `Matcher`, D12 | Partial: counted bucket visits and alternate-index P05 |
 | 014 | D13 and owning DNS suite | Partial: P01 counted parse/scan work across passes |
-| 015 | Owning process-routing regressions | Partial: attr-bearing original/resolved process-specific case |
+| 015 | Native process-owned TCP socket, attr-bearing original/resolved/SkipDNS cases through Router + Dispatcher | `QualificationDispatcherProcessOriginalResolved`; preserve owning process-routing regressions |
 | 016 | D01/D07/D10/D14, `InvalidCompileAndAtomicReload`, `CompiledGenerationOverGRPC` | Consumer single-writer/prevalidation/journal |
 | 017 | D14, repeated/race UserRoute family | Partial: retained-memory/contention P06/P09 |
-| 018 | Existing loop/forced/default/script/balancing regressions | Partial: typed nested-balancer/loopback/forced-observation native combination |
+| 018 | `QualificationNativeNestedLoopbackForcedObservation`, `QualificationNativeTypedStaticLoopRefused` | Real Core/tagged probe/loopback HTTP; members and fallback variants, retain owning regressions |
 | 019 | `CompiledGenerationOverGRPC`, `NativeBoundIdentityAndRevocation`, `RowsBoundedAndExactPrincipalFilters`, D01 | Default/old state never reconstructed from disk |
-| 020 | Existing protobuf/CLI old-field contracts | Partial/consumer: actual older-service negotiation/reconnect |
-| 021 | D01 Hy2 account replacement, cached child, closure and reconnect | Partial: deterministic AuthHTTP publication barrier, VR cached/reconnect integration |
-| 022 | D01/D08/D09/D15; XUDP active/detached/init/conflict tests | Partial: full native XUDP transition matrix |
+| 020 | Existing protobuf/CLI old-field contracts, D18 actual older-service reconnect | Consumer activation must independently reject unavailable capability |
+| 021 | D01 plus `Hy2AuthNegativeControl`, `Hy2AuthPublication`, concrete TCP/UDP and VR qualification | See dated Hy2 qualification note; default binary excludes tagged hooks |
+| 022 | D01/D08/D09/D15/D16; initializing/conflict/slow-close unit schedules | Native TCP/UDS active/detached reattachment and retained-object preservation are complementary |
 | 023 | D11 raw Core counters/domain totals | Consumer: principal aggregation, snapshot/restart/replay exact totals |
 | 024 | No Core-only completion claim | Consumer: rendering/reverse grouping/trace/loops/lifecycle/rename parity |
 | 025/026 | Reserved transferred work | Excluded; never reuse IDs or count as Core acceptance |
-| 028 | D12/D13 and existing Lua/header/metadata regressions | Partial: attr-bearing process/header/webhook invocation counts |
+| 028 | D12/D13 and `QualificationDispatcherHeaderWebhookCounts`, `QualificationDispatcherScriptInvocation`, native process cases | Exact invocation/DNS/raw Stats counts, existing Lua/header/metadata regressions retained |
 | 029 | `DefenseBeforeStatsAndDefaultRouter`, `RouterDefenseBeforeAnyRuleOrScript` | Retain existing forced/default/Stats regression coverage |
 | 031 | SOCKS/HTTP/SS2/AnyTLS/VMess admission families, D07 | Constructor validation differs from credential-auth data-plane acceptance |
-| 033 | `PublicationAfterRemovalCannotDispatch`, `ClaimDuringRevalidation`, D08 | Partial: Hy2 auth/pre-bound deterministic schedules |
+| 033 | `QualificationPublicationAndChildAdmission`, `QualificationClaimFencesUncancelledChild`, actual TCP/UDS callbacks and tagged Hy2 auth schedules | Both publication orders and claim/admission fences; see dated inbound/Hy2 notes |
 | 034 | D01 only closes selected old objects | Consumer: three-inbound slot diff, compensation/failure matrix |
-| 035/036 | `ClosingRemainsVisibleAcrossRepeatedClose`, `ClosingWaitsForChildrenAndCallback`, QUIC retirement and XUDP slow-close | Outstanding native/barrier gates keep revocation capability 0 |
+| 035/036 | Two-user blocked closers, both retirement orders, actual child joining, cross-registry false-zero/retry exhaustion, SS2 automatic cleanup and AnyTLS protocol boundary | Local deterministic qualification supports version 1; release/consumer activation remain separate |
 | 037 | `InboundReplacementChangesInstance`, D01/D08 instance checks | Consumer: pending edit interrupted by restart/reconnect/missing fields |
 | 038 | Golden Unicode/principal vectors, exact filters/admission/description | Consumer: cross-language profile and collision refusal |
 | 039 | `VMessGenerationPreservesRawAndRejectsBeforeLookup` | Preserve legacy generated lowercase behavior |
 | 040/041 | No Core-only completion claim | Consumer: lost/blocked response, crash/resume, journal/writer/budget/inverse failure |
-| 042 | XUDP `ClaimInitializing`, `ActiveAndDetachedClose`, `CrossOwnerConflict`, `SlowCloseKeepsObligationWithoutHoldingLock`; scoped cancellation | Partial: native reattachment across dynamic replacement |
+| 042 | XUDP `ClaimInitializing`, `ActiveAndDetachedClose`, `CrossOwnerConflict`, `SlowCloseKeepsObligationWithoutHoldingLock`; scoped cancellation and D16 | Native retained object cannot be evicted by another identity; same-instance zero precedes new attachment |
 | 043 | `CompiledGenerationOverGRPC`, D10/D14 | Older/default-service negotiation has a separate consumer gate |
 | 044 | D01 plain identity restoration | Consumer/remote: ambiguous-edit downgrade block and actual binary downgrade rehearsal |
 
@@ -99,20 +102,22 @@ packages indexed by `go test ... -list UserRoute`.
 
 ## Performance And External Gates
 
-Full workloads/criteria remain in tests.md. P04 membership counts, P07 allocations /
-span size and recorded controlled legacy/unused P08 pairs have evidence. Functional
-transition tests do **not** clear these outstanding gates:
+Full workloads/criteria remain in tests.md. The dated
+[parser/router](parser-qualification-20261201.md),
+[Dispatcher](dispatcher-qualification-20261201.md) and
+[ownership](ownership-qualification-20261201.md) records now supply executable
+P01-P09 work/retention/allocation/native cost matrices. Their individual passes
+do not substitute for final source-bound frozen-control CPU confidence bounds
+and owning/full/race regression. Functional transitions do not clear:
 
-- P01 counted parse/scan integration and all identity/rule-size dimensions.
-- P02/P03 counted validation/order work across valid/invalid boundary dimensions.
-- P05 index comparison and unrelated bucket/group visits.
-- P06 100000-identity retention and hot expression publication.
-- P08 late-hit/DNS-second-pass whole-path allocation/escape evidence.
-- P09 full 1/20/200-account first-bind/pre-bound/mux/close-read contention matrix.
+- Final combined whole-path CPU/allocation/escape qualification at the frozen source.
 - C2/C6 consumer journals, persistence, capability gating and downgrade.
 - Authorized remote native-client chain/stability/resource/restore qualification.
 
-No earlier candidate build or local serial transition raises `revocation_version`.
+The earlier candidates kept `revocation_version=0`. The combined local C3/C4,
+UDS/XUDP and exact-filter qualification now permits the candidate's version 1;
+it is not inferred from a candidate build or a serial transition alone. Consumer
+implementation and production activation remain independently authorized work.
 
 ## Repeatable Runs
 
