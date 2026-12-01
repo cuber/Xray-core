@@ -152,11 +152,11 @@ func (i *MultiUserInbound) RemoveUser(ctx context.Context, email string) error {
 	}
 
 	i.Lock()
-	defer i.Unlock()
 
 	emailKey := strings.ToLower(email)
 	u, loaded := i.usersByEmail.LoadAndDelete(emailKey)
 	if !loaded {
+		i.Unlock()
 		return errors.New("user ", email, " not found")
 	}
 
@@ -165,15 +165,20 @@ func (i *MultiUserInbound) RemoveUser(ctx context.Context, email string) error {
 	i.userCount.Add(-1)
 	// UDP authorization is checked per packet. Retire cached links as well;
 	// already authenticated TCP streams intentionally retain their lifetime.
+	var sessions []*ServerUDPSession
 	i.udpSessions.sessions.Range(func(_ uint64, s *ServerUDPSession) bool {
 		s.Lock()
 		owned := s.User == u
 		s.Unlock()
 		if owned {
-			s.Close()
+			sessions = append(sessions, s)
 		}
 		return true
 	})
+	i.Unlock()
+	for _, s := range sessions {
+		s.Close()
+	}
 
 	return nil
 }
