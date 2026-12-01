@@ -92,7 +92,9 @@ from Core draft008 to spec028 on 2026-12-01 (operator: "很好，转正吧"). Dr
 remains reserved. The authoritative documents were moved once, including their
 [promotion review](028-user-route-attributes/promotion-review-20261201.md),
 [contracts](028-user-route-attributes/contracts.md), plan, tasks and checklist.
-Spec028 is Approved; runtime implementation and consumer adoption have not started.
+Spec028 is Implementing; its first Core candidate is committed locally, while
+consumer adoption has not started. The [executable matrix](028-user-route-attributes/acceptance.md)
+and implementation ledger distinguish passed local checks from outstanding gates.
 Private entry policy/explicit forwarding remains in xray-config draft012, and port
 consolidation stays separately deferred in Config draft013. Promotion changes no
 runtime source, binary, config or service and grants no deployment/push authority.

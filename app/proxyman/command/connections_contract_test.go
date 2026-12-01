@@ -38,6 +38,27 @@ func startConnFixture(t *testing.T) *connFixture {
 
 func startConnFixtureWith(t *testing.T, mutate func(map[string]any)) *connFixture {
 	t.Helper()
+	usedPorts := map[int]bool{}
+	nextPort := func() int {
+		for range 100 {
+			tcp, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			port := tcp.Addr().(*net.TCPAddr).Port
+			udp, err := net.ListenPacket("udp", fmt.Sprintf("127.0.0.1:%d", port))
+			tcp.Close()
+			if err == nil {
+				udp.Close()
+				if !usedPorts[port] {
+					usedPorts[port] = true
+					return port
+				}
+			}
+		}
+		t.Fatal("could not allocate distinct TCP/UDP fixture ports")
+		return 0
+	}
 	echo, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -81,11 +102,11 @@ func startConnFixtureWith(t *testing.T, mutate func(map[string]any)) *connFixtur
 			"certificates": []any{map[string]any{"usage": "verify", "certificate": ca}},
 		}
 	}
-	f := &connFixture{doors: map[string]int{}, udp: quicStatsUDPPort(t)}
+	f := &connFixture{doors: map[string]int{}, udp: nextPort()}
 	for _, d := range []string{"alice", "bob", "carol", "dave", "erin", "relayed"} {
-		f.doors[d] = quicStatsPort(t)
+		f.doors[d] = nextPort()
 	}
-	apiPort, ssPort, vlessPort, trojanPort, hy2Port := quicStatsPort(t), quicStatsPort(t), quicStatsPort(t), quicStatsPort(t), quicStatsUDPPort(t)
+	apiPort, ssPort, vlessPort, trojanPort, hy2Port := nextPort(), nextPort(), nextPort(), nextPort(), nextPort()
 	echoPort := echo.Addr().(*net.TCPAddr).Port
 	const ssServer, ssAlice, ssBob = "MDEyMzQ1Njc4OWFiY2RlZg==", "ZmVkY2JhOTg3NjU0MzIxMA==", "YWJjZGVmZ2hpamtsbW5vcA=="
 	const carolID = "6f0b8a2e-5d5b-4b39-9a4d-7f3c2a1e0b11"

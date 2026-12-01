@@ -2,7 +2,8 @@
 
 - Status: **Implementing**, 2026-12-01; promoted from Core draft008 earlier that day.
 - Contract: [spec.md](spec.md), [algorithm](algorithm.md), [runtime/RPC contracts](contracts.md).
-- Execution: [tasks](tasks.md), [tests](tests.md), [requirements](checklists/requirements.md).
+- Execution: [tasks](tasks.md), [tests](tests.md), [executable acceptance](acceptance.md),
+  [requirements](checklists/requirements.md).
 - Current phase: Core implementation T001-T010; first parser/admission/routing and
   ownership increments are in progress. See [actual progress](implementation.md).
 - Authorization: operator requested implementation and allowed local commits plus isolated

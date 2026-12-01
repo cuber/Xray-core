@@ -181,8 +181,10 @@ does not cover that requirement.
   1/20/200-account ownership/read contention workloads. An allocation pass is not
   a CPU-budget pass; unstable network samples are not a complexity oracle.
 - Complete the remaining deterministic Hy2 auth/VR and protocol-specific
-  attribute/reconnect/revocation matrix, including the explicit AnyTLS native
-  attribute scenario and unsupported/reverse-boundary coverage.
+  attribute/reconnect/revocation matrix, including the native XUDP transition
+  and unsupported/reverse-boundary coverage. Ordinary Hy2, native AnyTLS and
+  sing-mux dynamic transitions now have the evidence in the continuation below;
+  that does not complete the remaining deterministic auth/VR cases.
 - Consumer-owned transaction/recovery/Stats aggregation tests and specifications
   under T011; none of Auth, Sidecar sync or Portal activation is implemented here.
 - Separately authorized native/Akile stability, chain, resource and rollback
@@ -194,3 +196,101 @@ support nor a passing subset can activate a producer requiring C3/C4. The
 specification remains Implementing, not release-qualified or deployed. Local
 candidate construction is not approved-artifact promotion or a waiver of these
 remaining gates.
+
+## Dynamic Acceptance Continuation
+
+The operator requested a complete executable acceptance matrix and concrete
+dynamic attribute/routing tests. Parent source is local candidate `6a3b7bad`.
+The added/extended Go tests are frozen in index tree
+`ea601841ae00d1041299379ad7d8f0f1a8d3f4b5`; no runtime `.go`, protobuf, dependency,
+credential derivation, approved artifact, producer, node or service was changed
+in this continuation. Documentation is recorded separately from that test tree.
+
+[acceptance.md](acceptance.md) maps all active V cases and dynamic D01-D15 to
+named tests, actual observation oracles and explicit consumer/qualification gaps.
+It distinguishes a completed local assertion from an entire V requirement.
+
+New coverage:
+
+- Six native protocols exercise five serial attribute/landing/plain transitions
+  each: SS2, VLESS TCP, VLESS Mux.Cool, Trojan TLS, ordinary Hy2 and AnyTLS.
+  Real gRPC RemoveUser/AddUser preserves the account material; a subsequent
+  request must return the expected local backend's marker, not merely a planned
+  outbound tag. Successful wrong markers fail immediately, without retry.
+- Old flows have protocol-specific assertions before close. Mux children still
+  use the cached carrier identity. Hy2 refuses new streams with a removed cached
+  identity while old business streams remain. AnyTLS's automatic removal closure
+  is preserved. No protocol lifetime rule was changed to unify the tests.
+- Targeted closure requires available zero live AND closing rows with unchanged
+  Core/handler IDs. Old payload cannot reach a backend after that proof; unrelated
+  same-inbound users keep their original socket. Invalid updates reject before
+  account mutation. New raw Stats cannot increase the retired raw user's totals.
+- Native VLESS TCP and UDS change mode using the same UUID, confirm old retirement,
+  and require both a different backend marker and the new runtime bound identity.
+- SS2 UDP retains the local socket/key across replacement and routes the next
+  packet with new attrs. The TCP-only bypass cannot capture it; runtime owner and
+  UDP-session count agree with the replacement account.
+- Raw Core domain buckets prove exactly four bytes up/down for each old/new raw
+  user and the actual destination, not the identity landing. This does not claim
+  Sidecar principal/snapshot aggregation acceptance.
+- A real gRPC hot-rule replacement changes new stream routing, preserves existing
+  flows, rejects a malformed replacement without publication, removes a rule and
+  restores the original rule set, all checked against actual backend responses.
+- Native h2mux/smux/yamux over SS2 each test removed-carrier refusal, surviving old
+  stream, same-instance closing proof, and reconnect to the new typed route with
+  unchanged key material. These use the sing-mux library, not external CLI binaries.
+- The independent routing reference checks 1920 combinations of landing, missing /
+  known / unknown mode, bypass sets, destination overlap, inbound, network, port
+  and IP-only destinations. Twenty-four deterministic DNS cases assert exact
+  AsIs/IPOnDemand/IPIfNonMatch/SkipDNSResolve lookup counts, including the second
+  matching pass. Four readers exercise 2000 picks during 100 typed replacements
+  and rejected replacements, with coherent compiled-generation assertions.
+
+Verification findings retained in the private raw logs:
+
+1. The first native run collided with an already-used UDP port in the inherited
+   fixture. Its allocation now checks TCP plus UDP and avoids reusing a selected
+   port inside that fixture. This is test infrastructure, not an attr runtime fix.
+2. The first truth-table count anchor used 3840 rather than the actual Cartesian
+   product 1920. All route answers matched; the arithmetic anchor was corrected.
+3. An initial extra-child test incorrectly expected ordinary Hy2 to behave like
+   a Mux carrier. Its new stream is refused by current-account revalidation after
+   removal. The final test requires that refusal AND continued old-flow payload,
+   then explicit connection close/re-authentication to see the new attrs.
+
+Final repeated race run for the frozen Go tree passed:
+
+```sh
+go test -race ./app/router/... ./app/proxyman/... ./common/mux/... \
+  ./transport/pipe ./transport/internet ./proxy/hysteria/account \
+  -run UserRoute -count=5 -timeout=5m
+```
+
+The native command package took 103.128s; sing-mux took 42.191s. Outbound-manager
+and top-level proxyman packages with no selected tests are explicitly not new
+coverage. Initial failures and prior partial runs remain evidence, not erased
+or substituted by these passes. Formatting and `go vet ./...` passed.
+
+The final verbose functional run also passed:
+
+```sh
+go test ./app/router ./app/proxyman/command ./common/mux/singmux \
+  -run UserRoute -count=1 -timeout=3m -v
+```
+
+Router took 0.624s, the native Handler package 20.621s and sing-mux 8.985s.
+The raw log contains all 30 six-protocol transitions, both TCP/UDS cases, three
+sing-mux protocols, UDP/domain-counter/hot-rule cases, 1920 oracle decisions and
+24 DNS cases.
+
+The full `go test ./... -count=1 -timeout=15m` run subsequently completed with
+process exit 0 on that same frozen Go tree. The dynamic tests and existing
+protocol/routing regressions passed together, not only in filtered runs.
+Private `spec028-dynamic-20261201` evidence retains `discovery.log`,
+`functional-final.log`, `race-five-final.log`, `full.log`, `format.log`,
+`vet.log` and the initial failed/partial runs. External conditional tests are
+not converted into executed client/stability qualification by that suite pass.
+
+This continuation still does not raise `revocation_version`, implement the
+consumer transaction, or authorize remote qualification/deployment. Remaining
+rows in the executable matrix remain requirements rather than completion claims.

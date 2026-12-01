@@ -4,6 +4,8 @@ Status: **Implementing / qualification incomplete**, 2026-12-01. Parent:
 [spec.md](spec.md), algorithm: [algorithm.md](algorithm.md). This file defines the
 full required matrix; [implementation.md](implementation.md) distinguishes actual
 new tests/results, frozen baseline evidence and pending consumer/remote gates.
+The [executable acceptance matrix](acceptance.md) maps every active V requirement
+and the dynamic transition D01-D15 sequence to named tests and explicit gaps.
 
 ## 1. Baseline Evidence And Independent Oracle
 

@@ -4,6 +4,8 @@ Status: **Implementing**, 2026-12-01. Core increments are in progress; completed
 are checked only after their evidence is recorded in [implementation.md](implementation.md).
 Consumer/remote adoption remains separately gated. Existing UA/V IDs stay
 stable; V-025/V-026 remain reserved for consumer-owned transferred work.
+The [executable matrix](acceptance.md) maps dynamic D01-D15 and all V cases to
+actual test names, observation oracles and explicit remaining boundaries.
 
 ## Core Implementation
 
@@ -79,6 +81,27 @@ stable; V-025/V-026 remain reserved for consumer-owned transferred work.
   proof and explicit remaining gaps. This is not a production deployment task.
 
 ## Coverage Audit
+
+### Dynamic Acceptance Increment (2026-12-01)
+
+These bounded tasks record the operator's follow-up request without checking
+the broader T001-T014 requirements complete.
+
+- [x] T015 Map every active V requirement and dynamic D01-D15 to named executable
+  tests, observation oracles and explicit Core/consumer/remote gaps in acceptance.md.
+- [x] T016 Prove five live identity transitions across six native protocols using
+  real gRPC, unchanged credentials, distinct backend markers, exact targeted
+  closing/instance proof and unrelated-user isolation (D01-D07).
+- [x] T017 Cover dynamic TCP/UDS, SS2 UDP, h2mux/smux/yamux, raw Stats/domain totals
+  and hot AddRule/RemoveRule/rejection/restoration (D08-D11/D15).
+- [x] T018 Run the independent 1920-case route oracle, 24 exact DNS-call cases and
+  concurrent typed publication/user-frame checks (D12-D14).
+- [x] T019 Complete the source-bound verbose functional, five-run race, full
+  repository, formatting and vet gates; preserve all initial failures and final
+  outputs in the implementation ledger. Local build/pin/activation boundaries
+  remain those of T013; this task does not grant remote adoption.
+
+### Requirement Mapping
 
 | Requirement | Tasks | Verification |
 |---|---|---|

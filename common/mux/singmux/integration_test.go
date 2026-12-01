@@ -167,7 +167,7 @@ func ssClients() []any {
 	return clients
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, customize ...func(map[string]any)) *fixture {
 	t.Helper()
 	f := &fixture{ssPort: unusedTCPUDPPort(t), loopPort: unusedPort(t), loopOffPort: unusedPort(t)}
 	offPort, apiPort := unusedPort(t), unusedPort(t)
@@ -247,6 +247,9 @@ func newFixture(t *testing.T) *fixture {
 			},
 			map[string]any{"tag": "alpha-n", "selector": []string{"alpha-n-"}, "strategy": map[string]any{"type": "leastPing"}, "fallbackTag": "alpha-n-1"},
 		}},
+	}
+	for _, apply := range customize {
+		apply(config)
 	}
 	raw, err := json.Marshal(config)
 	if err != nil {
