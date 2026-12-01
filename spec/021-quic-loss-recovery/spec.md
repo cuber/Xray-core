@@ -140,6 +140,10 @@ Totals read quic-go's atomic counters. The handler's connection set is held unde
 
 ## Control Plane
 
+- The [2026-12-02 staged fixture review](netem-fixture-20261202.md) preserves
+  FR-010's strict kernel thresholds while the smaller fixture-only correction
+  awaits its predeclared experiment. Controlled tests are supplementary; moving
+  the random performance contract requires a separate evidence-backed decision.
 - The 2026-11-25 deterministic regression-fixture correction changes no production
   field, timer, counter or RPC; it verifies the existing PTO counter's increment.
 - **Configuration (CP-2).** The new fields come back through `ListInbounds` and `ListOutbounds` as part of the

@@ -70,8 +70,14 @@
   cross-compiles the package's tests for linux/amd64, the fleet's architecture, and runs the `TestNetem*` tests in a
   container with `--network none` (lo only) and `NET_ADMIN`, built from `testing/netem/Dockerfile` (Alpine with
   iproute2). The tests set netem on lo themselves; with `XRAY_NETEM=1` a missing precondition, or any interface other
-  than lo, fails instead of skipping. Expectations compare tunings on the same seeded loss and measure against the
-  run's own median and the real end of a blackout, so the container's overhead does not move them.
+  than lo, fails instead of skipping. Seeds identify packet-level experiments;
+  differing ACK/retransmission/copy schedules do not pair logical request losses.
+  Preserve raw ordered samples, measurement-only counter deltas and full cleanup
+  between arms. Host/container scheduling can affect the measured distributions.
+  The [2026-12-02 staged plan](netem-fixture-20261202.md) keeps all existing strict
+  kernel assertions for one predeclared three-round fixture-only experiment.
+  A separately reviewable controlled supplement does not replace those assertions
+  or amend FR-010 without a later evidence-backed decision.
 - The full suite of a QUIC change is `go test ./...`, `testing/netem/run.sh -test.count=3`, and the fork's suite.
 
 ## Gate and rollout

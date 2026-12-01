@@ -76,10 +76,11 @@ func (p *lossyPacketConn) WriteTo(b []byte, addr stdnet.Addr) (int, error) {
 }
 
 type lossyHy2 struct {
-	conn   stat.Connection
-	client *client
-	loss   *lossyPacketConn
-	// With lossyOptions.headers: the server's own lossy socket and its connections' counters.
+	conn     stat.Connection
+	client   *client
+	loss     *lossyPacketConn
+	listener *Listener
+	// With lossyOptions.headers: the server's own lossy socket.
 	serverLoss  *lossyPacketConn
 	serverStats *internet.QuicStatsSet
 }
@@ -133,6 +134,7 @@ func newLossyHy2With(t *testing.T, clientParams, serverParams *internet.QuicPara
 	serverConfig := &quic.Config{
 		EnableDatagrams: true, MaxDatagramFrameSize: MaxDatagramFrameSize,
 		AssumePeerMaxDatagramFrameSize: MaxDatagramFrameSize, DisablePathManager: true,
+		DisablePathMTUDiscovery: serverParams.DisablePathMtuDiscovery,
 	}
 	quicrecovery.Apply(serverConfig, serverParams)
 	var serverConn stdnet.PacketConn = packet
@@ -146,8 +148,6 @@ func newLossyHy2With(t *testing.T, clientParams, serverParams *internet.QuicPara
 	if opts.headers {
 		serverLoss = &lossyPacketConn{PacketConn: packet}
 		serverConn, serve = serverLoss, serveHeaders
-		// No MTU probes from the server either: a probe is no datagram of the exchange the test measures.
-		serverConfig.DisablePathMTUDiscovery = true
 	}
 	tr := &quic.Transport{Conn: serverConn}
 	ql, err := tr.Listen(serverTLS, serverConfig)
@@ -184,7 +184,7 @@ func newLossyHy2With(t *testing.T, clientParams, serverParams *internet.QuicPara
 			c.clean(true)
 			loss.Close()
 		})
-		return &lossyHy2{client: c, loss: loss, serverLoss: serverLoss, serverStats: l.quicStats}
+		return &lossyHy2{client: c, loss: loss, listener: l, serverLoss: serverLoss, serverStats: l.quicStats}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
@@ -199,7 +199,7 @@ func newLossyHy2With(t *testing.T, clientParams, serverParams *internet.QuicPara
 		c.clean(true)
 		loss.Close()
 	})
-	h := &lossyHy2{conn: conn, client: c, loss: loss}
+	h := &lossyHy2{conn: conn, client: c, loss: loss, listener: l, serverLoss: serverLoss, serverStats: l.quicStats}
 	h.warmUp(t)
 	return h
 }

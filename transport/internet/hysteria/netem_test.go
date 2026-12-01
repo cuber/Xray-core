@@ -64,15 +64,18 @@ func netem(t *testing.T, loss ...string) {
 func (h *lossyHy2) latencies(t *testing.T, n int) []time.Duration {
 	t.Helper()
 	out := make([]time.Duration, 0, n)
+	defer func() { t.Logf("raw ordered samples_ns=%v", netemSampleNS(out)) }()
 	for i := range n {
+		if err := h.conn.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
 		out = append(out, h.roundTrip(t, byte(i)))
 		time.Sleep(20 * time.Millisecond)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
 	return out
 }
 
-// tail is the mean of the slowest tenth: the requests that met a loss.
+// tail is a distribution statistic, not an identification of requests that lost data.
 func tail(sorted []time.Duration) time.Duration {
 	worst := sorted[len(sorted)*9/10:]
 	var sum time.Duration
@@ -84,8 +87,6 @@ func tail(sorted []time.Duration) time.Duration {
 
 func percentile(sorted []time.Duration, p int) time.Duration { return sorted[len(sorted)*p/100] }
 
-// tuned is spec024's first phase on both ends: the client turns Chrome parroting off so that it advertises the
-// shorter max_ack_delay (spec021 R1).
 func tuned(copies bool) *internet.QuicParams {
 	p := &internet.QuicParams{MaxAckDelayMs: 5, InitialRttMs: 20, PtoBackoffLimit: 2, DisableChromeParrot: true}
 	if copies {
@@ -104,7 +105,7 @@ func newNetemHy2(t *testing.T, clientParams, serverParams *internet.QuicParams, 
 	return h
 }
 
-// slowFraction is the share of requests that met a loss: slower than the median by more than 10 ms.
+// slowFraction counts a timing classification, not observed kernel drop events.
 func slowFraction(sorted []time.Duration) float64 {
 	limit := percentile(sorted, 50) + 10*time.Millisecond
 	slow := 0
@@ -116,7 +117,8 @@ func slowFraction(sorted []time.Duration) float64 {
 	return float64(slow) / float64(len(sorted))
 }
 
-// The random loss levels, each with its own seed: netem draws the same sequence for the three tunings of a level.
+// Seeds identify experiments, not paired request losses. ACKs, retransmissions and
+// copies change which logical exchange consumes each packet-level random draw.
 var randomLossLevels = []struct {
 	loss, seed string
 }{{"5%", "2111"}, {"10%", "2112"}, {"15%", "2113"}, {"20%", "2114"}}
@@ -131,14 +133,35 @@ func TestNetemRandomLossRecovery(t *testing.T) {
 	for _, level := range randomLossLevels {
 		t.Run("loss="+level.loss, func(t *testing.T) {
 			loss := []string{"loss", "random", level.loss, "seed", level.seed}
-			run := func(client, server *internet.QuicParams) ([]time.Duration, internet.QuicCounters) {
-				h := newNetemHy2(t, client, server, loss...)
-				lat := h.latencies(t, n)
-				return lat, h.stats()
+			run := func(name string, client, server *internet.QuicParams) ([]time.Duration, internet.QuicCounters) {
+				var lat []time.Duration
+				var delta internet.QuicCounters
+				var fence netemArmFence
+				ok := t.Run(name, func(t *testing.T) {
+					h := newNetemHy2(t, client, server, loss...)
+					fence = newNetemArmFence(t, h)
+					before := h.stats()
+					serverBefore := h.serverStats.Report(false).Totals
+					defer func() {
+						after := h.stats()
+						delta = netemCountersDelta(t, before, after)
+						serverAfter := h.serverStats.Report(false).Totals
+						serverDelta := netemCountersDelta(t, serverBefore, serverAfter)
+						t.Logf("measurement counters: client before=%+v after=%+v delta=%+v; server before=%+v after=%+v delta=%+v",
+							before, after, delta, serverBefore, serverAfter, serverDelta)
+					}()
+					lat = append([]time.Duration(nil), h.latencies(t, n)...)
+					sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
+				})
+				fence.assertClosed(t)
+				if !ok {
+					t.Fatal("kernel experiment arm failed")
+				}
+				return lat, delta
 			}
-			plain, plainStats := run(nil, nil)
-			fast, fastStats := run(tuned(false), tuned(false))
-			copied, copiedStats := run(tuned(true), tuned(true))
+			plain, plainStats := run("default", nil, nil)
+			fast, fastStats := run("recovery", tuned(false), tuned(false))
+			copied, copiedStats := run("copies", tuned(true), tuned(true))
 			for _, r := range []struct {
 				name string
 				s    []time.Duration
@@ -153,11 +176,10 @@ func TestNetemRandomLossRecovery(t *testing.T) {
 			if plainStats.PacketsLost == 0 || plainStats.PTOCount == 0 || fastStats.PacketsLost == 0 || fastStats.PTOCount == 0 {
 				t.Errorf("losses and PTOs counted under BBR: default %+v, tuned %+v", plainStats, fastStats)
 			}
-			// a 5 ms ACK delay on both ends and the limited backoff recover a loss sooner
+			// The existing FR-010 gates remain unchanged for the fixture-only experiment.
 			if tail(plain)-tail(fast) < 12*time.Millisecond {
 				t.Errorf("the slowest tenth: %s by default, %s with the recovery parameters; want at least 12 ms less", tail(plain), tail(fast))
 			}
-			// copies: a request meets a loss at most a third as often, and the slowest tenth is at least 25 ms faster
 			if slowFraction(copied) > slowFraction(plain)/3 {
 				t.Errorf("slowed by a loss: %.1f%% with copies, %.1f%% by default; want at most a third", 100*slowFraction(copied), 100*slowFraction(plain))
 			}
@@ -175,26 +197,44 @@ func TestNetemBlackoutRecovery(t *testing.T) {
 	requireNetem(t)
 	const blackout = 300 * time.Millisecond
 	// overshoot is how long after the path came back the request completed
-	overshoot := func(params *internet.QuicParams) time.Duration {
-		h := newNetemHy2(t, params, params)
-		// the path drops everything for 300 ms while a request is outstanding; the end is when tc restored it
-		netem(t, "loss", "random", "100%")
-		start := time.Now()
-		end := make(chan time.Duration, 1)
-		go func() {
-			time.Sleep(blackout)
-			if err := setNetem(); err != nil {
-				t.Error(err)
+	overshoot := func(name string, params *internet.QuicParams) time.Duration {
+		var result time.Duration
+		var fence netemArmFence
+		ok := t.Run(name, func(t *testing.T) {
+			h := newNetemHy2(t, params, params)
+			fence = newNetemArmFence(t, h)
+			before := h.stats()
+			defer func() { t.Logf("blackout measurement counter delta=%+v", netemCountersDelta(t, before, h.stats())) }()
+			// The end is when tc actually restored the path, not the requested sleep duration.
+			netem(t, "loss", "random", "100%")
+			start := time.Now()
+			if err := h.conn.SetDeadline(start.Add(4 * time.Second)); err != nil {
+				t.Fatal(err)
 			}
-			end <- time.Since(start)
-		}()
-		elapsed := h.roundTrip(t, 0xfc)
-		ended := <-end
-		t.Logf("blackout %s, request %s", ended, elapsed)
-		return elapsed - ended
+			end := make(chan time.Duration, 1)
+			restored := make(chan struct{})
+			t.Cleanup(func() { <-restored })
+			go func() {
+				defer close(restored)
+				time.Sleep(blackout)
+				if err := setNetem(); err != nil {
+					t.Error(err)
+				}
+				end <- time.Since(start)
+			}()
+			elapsed := h.roundTrip(t, 0xfc)
+			ended := <-end
+			t.Logf("blackout %s, request %s", ended, elapsed)
+			result = elapsed - ended
+		})
+		fence.assertClosed(t)
+		if !ok {
+			t.Fatal("kernel blackout arm failed")
+		}
+		return result
 	}
-	plain := overshoot(nil)
-	limited := overshoot(tuned(false))
+	plain := overshoot("default", nil)
+	limited := overshoot("recovery", tuned(false))
 	t.Logf("after the blackout the request took %s more by default, %s more with ptoBackoffLimit 2 and a 5 ms ACK delay", plain, limited)
 	// ptoBackoffLimit 2 caps the probe interval at 4 PTOs, about 80 ms on this path, then one round trip; the
 	// doubling PTO waits up to the blackout's own length more

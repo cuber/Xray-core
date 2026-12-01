@@ -19,6 +19,14 @@
   clock with unchanged performance thresholds; independent real-UDP PTO recovery;
   fixed 30-run normal/race checks, mapping-disabled negative control, affected
   package race and full-suite/format regression. No production QUIC change.
+- [ ] T013 2026-12-02 fixture-only netem correction: actual server MTU setting,
+  independently closed arms, measurement counter deltas and ordered samples.
+  Preserve every strict FR-010 threshold; one predeclared full three-round run,
+  affected regression/race/format checks and review remain pending.
+- [ ] T014 Optional controlled recovery-profile supplement and numeric mapping
+  negative controls. No random-contract migration is enacted; evaluate T013 first.
+
+See [staged verification and source boundaries](netem-fixture-20261202.md).
 
 ## Evidence
 
