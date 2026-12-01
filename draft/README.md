@@ -16,6 +16,10 @@ documents and record the mapping here; never keep two authoritative copies.
 | 007 | Draft / Deferred, 2026-11-24 | [Egress-aware observatory tracking](007-egress-aware-observatory/spec.md): one physical Sidecar OB response, independently fresh per-business metadata gates on track, additive runtime visibility and [verification plan](007-egress-aware-observatory/tests.md). Current decision remains independent OB per business, without Core changes; producer policy belongs to Sidecar draft005. No implementation/build/deployment authorized. |
 | 008 | Draft, audit-revised 2026-12-01 | [Structured user route attributes](008-user-route-attributes/spec.md): explicit format discriminator, generic attributes with bare-token byte order, `landing:`/`attr:` AND/OR groups, strict canonical admission across all account constructors, UA-6 runtime revocation (closing the handshake-bind race, UDS workers and Mux.Cool `XUDP`), pre-Stats defensive checks and control-plane boundaries; [bounded `uint16` span parser and benchmark-gated reuse/indexing](008-user-route-attributes/algorithm.md), [functional/fuzz/complexity/allocation verification](008-user-route-attributes/tests.md). Entry policy/explicit forwarding belongs to xray-config draft012; port consolidation is separately deferred in Config draft013. Documentation only; no implementation/build/deployment authorized. |
 
+Draft008 was integrated into the development line on 2026-12-01. Its
+[promotion review](008-user-route-attributes/promotion-review-20261201.md) identifies
+three UA-6 correctness gaps to resolve before promotion; this is not an attribute implementation.
+
 On 2026-10-05 the user explicitly assigned this proposal draft002 and requested
 its installation in the canonical Core repository, not a cache clone. The earlier
 [declarative node configuration draft001](../../xray-config/draft/README.md)

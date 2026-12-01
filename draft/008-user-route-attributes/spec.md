@@ -23,6 +23,9 @@
   [Hy2 relay sessions](../../spec/024-hy2-relay-session/spec.md),
   [connection control](../../spec/026-connection-control/spec.md).
 - All names and examples below are synthetic, not deployment inputs.
+- Mainline integration and promotion review: [2026-12-01 review](promotion-review-20261201.md).
+  The documentation is integrated; three UA-6 correctness gaps still block promotion
+  of this revision unchanged. No runtime implementation is claimed.
 
 ## Problem And Current Boundary
 

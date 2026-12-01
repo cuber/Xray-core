@@ -95,6 +95,9 @@ UDS workers and Mux.Cool `XUDP`), pre-Stats defensive checks and runtime capabil
 Private entry policy/explicit forwarding is owned by xray-config draft012;
 port consolidation is separately deferred in Config draft013 and does not block it.
 This is documentation only, not an implementation or deployment authorization.
+Its [2026-12-01 promotion review](../draft/008-user-route-attributes/promotion-review-20261201.md)
+requires explicit compensation, bind/close ordering and close-completion contracts
+before moving it to a new numbered spec. Core spec008 remains AnyTLS.
 The [thresholdLeastPing contract](027-threshold-least-ping/spec.md) (first written as a leastPing maxRTT setting, renamed and rewritten 2026-11-15) was promoted from draft005 to spec027
 on 2026-11-14 after design clarification and the operator's promotion request. Draft005 remains reserved;
 the authoritative documents were moved, not duplicated. It is not implemented and does not authorize deployment.
