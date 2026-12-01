@@ -208,7 +208,11 @@ func TestThresholdLeastPingOverRPC(t *testing.T) {
 	}
 	f.releaseAll()
 	msg = f.waitFor(t, "t", "primary a-hy2", func(m *BalancerMsg) bool {
-		return m.ThresholdDecision.Mode == "primary" && m.ThresholdDecision.ChoiceTag == "a-hy2"
+		// Initial probe RTT includes the release wait; observe b's real
+		// sub-recovery sample before asserting its eligible-loser state.
+		b := member(m, "a-vless").Selection
+		return m.ThresholdDecision.Mode == "primary" && m.ThresholdDecision.ChoiceTag == "a-hy2" &&
+			b.RttKnown && b.RttNs < int64(40*time.Millisecond)
 	})
 	consistent(t, msg)
 	if s := member(msg, "a-vless").Selection; !s.WithinLimit || s.Reason != "eligible" || member(msg, "a-vless").Share != 0 {

@@ -9,6 +9,10 @@ navigation change is not a new runtime execution or production acceptance.
 Fixed-upstream candidate results (2026-10-14), including exact offline/public
 boundaries and executed commands: [upgrade evidence](upgrade-20261014.md).
 
+The [2026-12-02 asset-test isolation regression](asset-test-isolation-20261202.md)
+retains the full-Core failure with an external asset directory, independent
+environment-leak red, targeted green and pending source-bound full rerun.
+
 ## Readv and DoQ increment (2026-10-14)
 
 ```sh

@@ -46,22 +46,55 @@ func TestEnvFlag(t *testing.T) {
 }
 
 func TestGetAssetLocation(t *testing.T) {
+	for _, key := range []string{AssetLocation, NormalizeEnvName(AssetLocation)} {
+		// LookupEnv treats an empty value as an override. Register restoration
+		// with Setenv, then really unset both names for the default-path case.
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
 	exec, err := os.Executable()
 	common.Must(err)
-
-	loc := GetAssetLocation("t")
-	if filepath.Dir(loc) != filepath.Dir(exec) {
-		t.Error("asset dir: ", loc, " not in ", exec)
+	asset, err := os.CreateTemp(t.TempDir(), "asset-location-*")
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	os.Setenv("xray.location.asset", "/xray")
-	if runtime.GOOS == "windows" {
-		if v := GetAssetLocation("t"); v != "\\xray\\t" {
-			t.Error("asset loc: ", v)
+	if err := asset.Close(); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Base(asset.Name())
+	t.Run("default", func(t *testing.T) {
+		if got, want := GetAssetLocation(name), filepath.Join(filepath.Dir(exec), name); got != want {
+			t.Errorf("default asset location = %q, want %q", got, want)
 		}
-	} else {
-		if v := GetAssetLocation("t"); v != "/xray/t" {
-			t.Error("asset loc: ", v)
+	})
+	for _, key := range []string{AssetLocation, NormalizeEnvName(AssetLocation)} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "/xray")
+			want := "/xray/" + name
+			if runtime.GOOS == "windows" {
+				want = "\\xray\\" + name
+			}
+			if got := GetAssetLocation(name); got != want {
+				t.Errorf("explicit asset location = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestGetAssetLocationRestoresEnvironment(t *testing.T) {
+	before := map[string]string{
+		AssetLocation:                   filepath.Join(t.TempDir(), "original"),
+		NormalizeEnvName(AssetLocation): filepath.Join(t.TempDir(), "normalized"),
+	}
+	for key, value := range before {
+		t.Setenv(key, value)
+	}
+	t.Run("isolated", TestGetAssetLocation)
+	for key, want := range before {
+		if got, present := os.LookupEnv(key); !present || got != want {
+			t.Errorf("asset environment leaked: %s=%q (present=%t), want %q", key, got, present, want)
 		}
 	}
 }
