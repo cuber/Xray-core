@@ -105,6 +105,44 @@ message Intensity{
   */
   uint32 probe_interval = 1;
 }
+
+// Read-only effective policy. Durations are explicit fractional milliseconds.
+message ProbeRuntimeRetry {
+  int32 max_retries = 1;
+  double initial_backoff_ms = 2;
+  double max_backoff_ms = 3;
+}
+
+message ProbeRuntimeGroup {
+  uint32 group_index = 1;
+  repeated string selectors = 2;
+  repeated string subjects = 3;
+  string probe_outbound_tag = 4;
+  string destination = 5;
+  string connectivity = 6;
+  string http_method = 7;
+  double interval_ms = 8;
+  double timeout_ms = 9;
+  int32 sampling_count = 10;
+  bool keep_alive = 11;
+  bool http2 = 12;
+  ProbeRuntimeRetry retry = 13;
+  int32 failure_threshold = 14;
+  map<string, string> destinations_by_prefix = 15;
+  map<string, string> effective_destinations = 16;
+  // False means membership could not be read, not that no tags matched.
+  bool subjects_available = 17;
+}
+
+message ProbeRuntimeConfig {
+  bool available = 1;
+  string kind = 2;
+  repeated ProbeRuntimeGroup groups = 3;
+  string unavailable_reason = 4;
+  // Absent when the observer has no native configuration publication counter.
+  optional uint64 generation = 5;
+}
+
 message Config {
   /* @Document The selectors for outbound under observation
   */

@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"time"
 
 	"github.com/xtls/xray-core/app/observatory"
 	"github.com/xtls/xray-core/app/observatory/burst"
@@ -53,6 +54,36 @@ func (s *service) GetOutboundStatus(ctx context.Context, request *GetOutboundSta
 // tracker is an observatory that loads track groups: the burst observatory (spec014).
 type tracker interface {
 	GetTrack(ctx context.Context) ([]*observatory.TrackStatus, error)
+}
+
+type probeConfigurator interface {
+	ProbeConfig(context.Context) (*observatory.ProbeRuntimeConfig, error)
+}
+
+func (s *service) GetProbeConfig(ctx context.Context, _ *GetProbeConfigRequest) (*GetProbeConfigResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, status.FromContextError(err).Err()
+	}
+	response := &GetProbeConfigResponse{Config: &observatory.ProbeRuntimeConfig{Kind: "unknown", UnavailableReason: "unsupported_observer"}}
+	if s.v != nil {
+		response.InstanceId = s.v.ControlInstanceID()
+	}
+	switch s.observatory.(type) {
+	case nil:
+		response.Config.Kind, response.Config.UnavailableReason = "none", "no_observer"
+	case *observatory.Observer:
+		response.Config.Kind = "legacy"
+		response.Config.UnavailableReason = "legacy_observer_not_supported"
+	}
+	if provider, ok := s.observatory.(probeConfigurator); ok {
+		config, err := provider.ProbeConfig(ctx)
+		if err != nil {
+			return nil, err
+		}
+		response.Config = config
+	}
+	response.SnapshotUnixMs = time.Now().UnixMilli()
+	return response, nil
 }
 
 func (s *service) GetTrack(ctx context.Context, request *GetTrackRequest) (*GetTrackResponse, error) {

@@ -48,6 +48,14 @@ message SetForceDownResponse {
   repeated ForceDownEntry entries = 1;
 }
 
+message GetProbeConfigRequest {}
+
+message GetProbeConfigResponse {
+  string instance_id = 1;
+  int64 snapshot_unix_ms = 2;
+  xray.core.app.observatory.ProbeRuntimeConfig config = 3;
+}
+
 service ObservatoryService {
   // Probed outbounds only: statuses tracked from a probe are reported by GetTrack.
   // The status is the measurement; force_down marks a forced probe (spec015).
@@ -56,6 +64,7 @@ service ObservatoryService {
   rpc GetTrack(GetTrackRequest) returns (GetTrackResponse) {}
   rpc GetForceDown(GetForceDownRequest) returns (GetForceDownResponse) {}
   rpc SetForceDown(SetForceDownRequest) returns (SetForceDownResponse) {}
+  rpc GetProbeConfig(GetProbeConfigRequest) returns (GetProbeConfigResponse) {}
 }
 
 

@@ -15,6 +15,14 @@ documents and record the mapping here; never keep two authoritative copies.
 | 006 | Draft / Deferred, 2026-11-23 | [Route-scoped PROXY protocol override](006-route-proxy-protocol/spec.md): current route/Freedom boundaries, optional typed per-dispatch Inherit/Disable/Force policy, concurrency/chain/Mux isolation, control plane and [verification plan](006-route-proxy-protocol/tests.md). No current active consumer need; no implementation or deployment authorized. |
 | 007 | Draft / Deferred, 2026-11-24 | [Egress-aware observatory tracking](007-egress-aware-observatory/spec.md): one physical Sidecar OB response, independently fresh per-business metadata gates on track, additive runtime visibility and [verification plan](007-egress-aware-observatory/tests.md). Current decision remains independent OB per business, without Core changes; producer policy belongs to Sidecar draft005. No implementation/build/deployment authorized. |
 | 008 | Promoted to spec028, 2026-12-01; ID reserved | [Structured user route attributes](../spec/028-user-route-attributes/spec.md): canonical identity/matching, UA-6 runtime revocation and closing-state contracts; Implementing, local candidate only and qualification incomplete. Entry policy and port consolidation stay in Config draft012/draft013. |
+| 009 | Promoted to spec029, 2026-12-03; ID reserved | [Observatory runtime configuration](../spec/029-observatory-runtime-config/spec.md): read-only loaded normalized burst groups, sanitized URLs, budgets, current subjects, transport and process identity. Local implementation/verification authorized; no deployment or probe algorithm change. |
+
+Draft009's authoritative spec, plan, tasks and checklist were moved to
+[spec029](../spec/029-observatory-runtime-config/spec.md), not copied. Its former ID is reserved;
+the next Core spec is 030 and the next Core draft is 010. Promotion and local verification do not
+authorize production deployment, pin updates or push. A later explicit user authorization permits
+one local spec029 append commit and an isolated clean Darwin/Linux candidate build, not replacement
+of approved artifacts or changes to the fork line.
 
 Draft008 was integrated and then promoted on 2026-12-01. Its entire authoritative
 document set now lives in [spec028](../spec/028-user-route-attributes/spec.md);
@@ -27,4 +35,4 @@ its installation in the canonical Core repository, not a cache clone. The earlie
 [declarative node configuration draft001](../../xray-config/draft/README.md)
 remains owned by xray-config (now superseded by its spec010); its documents are not copied here. This explicit
 allocation does not establish a shared cross-repository counter. Core draft001
-has no allocated proposal; the next Core draft is 009.
+has no allocated proposal; the next Core draft is 010.

@@ -46,6 +46,7 @@ reference sibling repositories as integration evidence, not implementation input
 | [026](026-connection-control/spec.md) | Connection control: the stream worker binds each connection to its user (Hy2 at accept, other protocols at the first dispatch through a per-connection dispatcher) and marks Mux.Cool and sing-mux carriers; `HandlerService.GetConnections` reports live TCP, carriers, Hy2 QUIC connections, streams and UDP sessions and SS-2022 UDP sessions per inbound and per user; `CloseConnections` closes chosen users' objects (a relayed Hy2 user only its streams), bounded and idempotent; `xray api conns` and `connclose` (approved 2026-11-10; Core side implemented 2026-11-10, gate and consumers pending) |
 | [027](027-threshold-least-ping/spec.md) | thresholdLeastPing: a new balancer strategy (`maxRTT` required, optional `recoverRTT` hysteresis) that prefers candidates under the limit, then its fallback if that is under the limit, then the fastest usable option, else an explicit blackhole or drop, never the default outbound; decisions computed when observations change and bubbled to dependent balancers, picks read the published pass; every choosable outbound must be observed; runtime policy and decisions in `RoutingService` (approved 2026-11-14, rewritten 2026-11-15; implementation not started) |
 | [028](028-user-route-attributes/spec.md) | Structured user route attributes: canonical identity admission, `landing:`/`attr:` AND/OR groups, bounded matching, runtime revocation/compensation contract, per-user closing observation and additive runtime capability; promoted from draft008, Implementing 2026-12-01; [local evidence and remaining gates](028-user-route-attributes/implementation.md), revocation capability held at 0; consumers/production activation separate |
+| [029](029-observatory-runtime-config/spec.md) | Observatory runtime configuration: additive read-only `GetProbeConfig`, sanitized normalized burst groups, current subjects, transport/override policy and shared process identity; promoted from draft009, implemented locally 2026-12-03; [local verification and remaining gates](029-observatory-runtime-config/plan.md); production qualification incomplete, no deployment |
 
 The 2026-10-17 mainline review keeps feature boundaries stable rather than
 splitting AnyTLS inbound/outbound or merging traffic listeners003 with direct
@@ -80,7 +81,14 @@ last in the original 001-008 reconstruction. Later features allocate new IDs.
 On 2026-09-27 the user authorized repository-local renumbering: old global
 005/006/007/008/009/010/011/012 map to local 001/002/003/004/005/006/007/008.
 Historical hashes, requirement IDs, test names and evidence filenames remain
-provenance, not allocations in the new sequence. Next spec: 029; next draft: 009.
+provenance, not allocations in the new sequence. Next spec: 030; next draft: 010.
+
+[Observatory Runtime Configuration](029-observatory-runtime-config/spec.md) was promoted from
+Core draft009 to spec029 on 2026-12-03 at the user's implementation request. Draft009 stays reserved;
+the authoritative spec, plan, tasks and checklist were moved, not duplicated. Local Core implementation
+and verification are authorized. A later explicit authorization permits one local append commit and
+the standard wrapper's isolated clean Darwin/Linux candidate build; deployment, push, fork-line changes
+and approved artifact/consumer pin updates remain excluded. Probe/route behavior is unchanged.
 The optional [route-scoped PROXY override](../draft/006-route-proxy-protocol/spec.md)
 is Core draft006 (2026-11-23), deferred without implementation or deployment authority.
 The optional [egress-aware OB/track metadata](../draft/007-egress-aware-observatory/spec.md)
