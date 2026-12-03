@@ -48,6 +48,7 @@ func ContextWithOutbounds(ctx context.Context, outbounds []*Outbound) context.Co
 }
 
 func SubContextFromMuxInbound(ctx context.Context) context.Context {
+	ctx = WithoutProxyIdentity(ctx)
 	newOutbounds := []*Outbound{{}}
 
 	content := ContentFromContext(ctx)

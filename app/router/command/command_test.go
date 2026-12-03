@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestServiceSubscribeRoutingStats(t *testing.T) {
@@ -486,7 +487,9 @@ func TestServiceTestRoute(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if r := cmp.Diff(route, tc, cmpopts.IgnoreUnexported(RoutingContext{})); r != "" {
+				expected := proto.Clone(tc).(*RoutingContext)
+				expected.Simulated = true
+				if r := cmp.Diff(route, expected, cmpopts.IgnoreUnexported(RoutingContext{})); r != "" {
 					t.Error(r)
 				}
 			}
@@ -516,6 +519,7 @@ func TestServiceTestRoute(t *testing.T) {
 					TargetDomain:      tc.TargetDomain,
 					OutboundGroupTags: tc.OutboundGroupTags,
 					OutboundTag:       tc.OutboundTag,
+					Simulated:         true,
 				}
 				if r := cmp.Diff(route, stat, cmpopts.IgnoreUnexported(RoutingContext{})); r != "" {
 					t.Error(r)
@@ -523,7 +527,9 @@ func TestServiceTestRoute(t *testing.T) {
 				select { // Check that routing result has been published to statistics channel
 				case msg, received := <-sub:
 					if route, ok := msg.(routing.Route); received && ok {
-						if r := cmp.Diff(AsProtobufMessage(nil)(route), tc, cmpopts.IgnoreUnexported(RoutingContext{})); r != "" {
+						expected := proto.Clone(tc).(*RoutingContext)
+						expected.Simulated = true
+						if r := cmp.Diff(AsProtobufMessage(nil)(route), expected, cmpopts.IgnoreUnexported(RoutingContext{})); r != "" {
 							t.Error(r)
 						}
 					} else {

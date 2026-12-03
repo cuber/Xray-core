@@ -401,6 +401,7 @@ func (s *streamOwnership) close() error {
 }
 
 type tcpWorker struct {
+	instanceID      string
 	address         net.Address
 	port            net.Port
 	proxy           proxy.Inbound
@@ -485,11 +486,13 @@ func (w *tcpWorker) process(ctx context.Context, conn stat.Connection, dispatche
 		}
 	}
 	ctx = session.ContextWithInbound(ctx, &session.Inbound{
-		Source:  net.DestinationFromAddr(conn.RemoteAddr()),
-		Local:   net.DestinationFromAddr(conn.LocalAddr()),
-		Gateway: net.TCPDestination(w.address, w.port),
-		Tag:     w.tag,
-		Conn:    conn,
+		Source:     net.DestinationFromAddr(conn.RemoteAddr()),
+		Local:      net.DestinationFromAddr(conn.LocalAddr()),
+		Gateway:    net.TCPDestination(w.address, w.port),
+		Tag:        w.tag,
+		InstanceID: w.instanceID,
+		OriginTag:  w.tag,
+		Conn:       conn,
 	})
 	if bound, ok := dispatcher.(*boundDispatcher); ok {
 		session.InboundFromContext(ctx).DispatchLifecycle = bound.entry
@@ -632,6 +635,7 @@ type connID struct {
 
 type udpWorker struct {
 	sync.RWMutex
+	instanceID string
 
 	proxy           proxy.Inbound
 	hub             *udp.Hub
@@ -747,10 +751,12 @@ func (w *udpWorker) callback(b *buf.Buffer, source net.Destination, originalDest
 			}
 
 			ctx = session.ContextWithInbound(ctx, &session.Inbound{
-				Source:  source,
-				Local:   local, // Due to some limitations, in UDP connections, localIP is always equal to listen interface IP
-				Gateway: net.UDPDestination(w.address, w.port),
-				Tag:     w.tag,
+				Source:     source,
+				Local:      local, // Due to some limitations, in UDP connections, localIP is always equal to listen interface IP
+				Gateway:    net.UDPDestination(w.address, w.port),
+				Tag:        w.tag,
+				InstanceID: w.instanceID,
+				OriginTag:  w.tag,
 			})
 			content := new(session.Content)
 			content.SniffingRequest = w.sniffingRequest
@@ -870,6 +876,7 @@ func (w *udpWorker) Proxy() proxy.Inbound {
 }
 
 type dsWorker struct {
+	instanceID      string
 	address         net.Address
 	proxy           proxy.Inbound
 	stream          *internet.MemoryStreamConfig
@@ -913,11 +920,13 @@ func (w *dsWorker) processWithDispatcher(ctx context.Context, conn stat.Connecti
 		}
 	}
 	ctx = session.ContextWithInbound(ctx, &session.Inbound{
-		Source:  net.DestinationFromAddr(conn.RemoteAddr()),
-		Local:   net.DestinationFromAddr(conn.LocalAddr()),
-		Gateway: net.UnixDestination(w.address),
-		Tag:     w.tag,
-		Conn:    conn,
+		Source:     net.DestinationFromAddr(conn.RemoteAddr()),
+		Local:      net.DestinationFromAddr(conn.LocalAddr()),
+		Gateway:    net.UnixDestination(w.address),
+		Tag:        w.tag,
+		InstanceID: w.instanceID,
+		OriginTag:  w.tag,
+		Conn:       conn,
 	})
 	if bound, ok := dispatcher.(*boundDispatcher); ok {
 		session.InboundFromContext(ctx).DispatchLifecycle = bound.entry

@@ -59,6 +59,17 @@ message RoutingRule {
 
   // List of operating systems for matching the one Xray itself is running on.
   repeated string local_os = 23;
+  RouteProxyProtocol proxy_protocol = 24;
+}
+
+message RouteProxyIdentity {
+  // Admission-only secret; cleared from every published inspection snapshot.
+  bytes key = 1;
+}
+
+message RouteProxyProtocol {
+  uint32 version = 1;
+  RouteProxyIdentity identity = 2;
 }
 
 message WebhookConfig {

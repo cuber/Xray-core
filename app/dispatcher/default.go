@@ -14,6 +14,7 @@ import (
 	"github.com/xtls/xray-core/common/log"
 	"github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/protocol"
+	"github.com/xtls/xray-core/common/protocol/proxyidentity"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/dns"
@@ -94,19 +95,25 @@ func (r *cachedReader) Interrupt() {
 
 // DefaultDispatcher is a default implementation of Dispatcher.
 type DefaultDispatcher struct {
-	ohm           outbound.Manager
-	router        routing.Router
-	tagRouter     routeTagPicker
-	policy        policy.Manager
-	stats         stats.Manager
-	domainTraffic stats.DomainTrafficManager
-	fdns          dns.FakeDNSEngine
+	ohm            outbound.Manager
+	router         routing.Router
+	tagRouter      routeTagPicker
+	decisionRouter routeDecisionPicker
+	policy         policy.Manager
+	stats          stats.Manager
+	domainTraffic  stats.DomainTrafficManager
+	fdns           dns.FakeDNSEngine
 }
 
 // A built-in router can avoid materializing an otherwise unused Route context.
 type routeTagPicker interface {
 	PickRouteTags(routing.Context) (string, string, error)
 	RouteTagOwner() routing.Router
+}
+
+type routeDecisionPicker interface {
+	PickRouteDecision(routing.Context) (routing.Decision, error)
+	RouteDecisionOwner() routing.Router
 }
 
 func init() {
@@ -129,8 +136,12 @@ func (d *DefaultDispatcher) Init(config *Config, om outbound.Manager, router rou
 	d.ohm = om
 	d.router = router
 	d.tagRouter = nil
+	d.decisionRouter = nil
 	if picker, ok := router.(routeTagPicker); ok && reflect.TypeOf(router).Comparable() && picker.RouteTagOwner() == router {
 		d.tagRouter = picker
+	}
+	if picker, ok := router.(routeDecisionPicker); ok && reflect.TypeOf(router).Comparable() && picker.RouteDecisionOwner() == router {
+		d.decisionRouter = picker
 	}
 	d.policy = pm
 	d.stats = sm
@@ -510,10 +521,13 @@ func sniffer(ctx context.Context, cReader *cachedReader, metadataOnly bool, netw
 }
 
 func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.Link, destination net.Destination, userContext *session.Inbound) {
+	ctx = session.WithoutProxyIdentity(ctx)
 	outbounds := session.OutboundsFromContext(ctx)
 	ob := outbounds[len(outbounds)-1]
 
 	var handler outbound.Handler
+	var identityAction *proxyidentity.Action
+	var identityRuleTag string
 
 	routingLink := &routing_session.Context{Inbound: userContext, Outbound: ob, Content: session.ContentFromContext(ctx)}
 	inTag := routingLink.GetInboundTag()
@@ -534,7 +548,11 @@ func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.
 		var outTag, ruleTag string
 		var err error
 		var route routing.Route
-		if d.tagRouter != nil {
+		if d.decisionRouter != nil {
+			var decision routing.Decision
+			decision, err = d.decisionRouter.PickRouteDecision(routingLink)
+			outTag, ruleTag, identityAction = decision.OutboundTag, decision.RuleTag, decision.Identity
+		} else if d.tagRouter != nil {
 			outTag, ruleTag, err = d.tagRouter.PickRouteTags(routingLink)
 		} else {
 			route, err = d.router.PickRoute(routingLink)
@@ -546,7 +564,11 @@ func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.
 			if h := d.ohm.GetHandler(outTag); h != nil {
 				if route != nil {
 					ruleTag = route.GetRuleTag()
+					if provider, ok := route.(interface{ GetProxyIdentityAction() *proxyidentity.Action }); ok {
+						identityAction = provider.GetProxyIdentityAction()
+					}
 				}
+				identityRuleTag = ruleTag
 				isPickRoute = 2
 				if ruleTag == "" {
 					errors.LogInfo(ctx, "taking detour [", outTag, "] for [", destination, "]")
@@ -607,5 +629,16 @@ func (d *DefaultDispatcher) routedDispatch(ctx context.Context, link *transport.
 		log.Record(accessMessage)
 	}
 
+	if identityAction != nil {
+		validator, ok := handler.(interface{ ValidateProxyIdentityTarget() error })
+		if !ok || validator.ValidateProxyIdentityTarget() != nil {
+			identityAction.Reject()
+			common.Close(link.Writer)
+			common.Interrupt(link.Reader)
+			return
+		}
+		ctx = session.ContextWithProxyIdentity(ctx, identityAction)
+		ctx = session.ContextWithProxyIdentityRuleTag(ctx, identityRuleTag)
+	}
 	handler.Dispatch(ctx, link)
 }

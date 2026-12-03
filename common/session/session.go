@@ -48,6 +48,10 @@ type Inbound struct {
 	Gateway net.Destination
 	// Tag of the inbound proxy that handles the connection.
 	Tag string
+	// InstanceID is assigned by the accepting server handler, never client metadata.
+	InstanceID string
+	// OriginTag remains paired with InstanceID when a loopback changes Tag.
+	OriginTag string
 	// Name of the inbound proxy that handles the connection.
 	Name string
 	// User is the user that authenticates for the inbound. May be nil if the protocol allows anonymous traffic.

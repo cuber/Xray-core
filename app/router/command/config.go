@@ -41,7 +41,7 @@ func (c routingContext) GetVlessRoute() net.Port {
 }
 
 func (c routingContext) GetRuleTag() string {
-	return ""
+	return c.RoutingContext.GetRuleTag()
 }
 
 // GetSkipDNSResolve is a mock implementation here to match the interface,
@@ -76,6 +76,8 @@ var fieldMap = map[string]func(*RoutingContext, routing.Route){
 	"attributes":     func(s *RoutingContext, r routing.Route) { s.Attributes = r.GetAttributes() },
 	"outbound_group": func(s *RoutingContext, r routing.Route) { s.OutboundGroupTags = r.GetOutboundGroupTags() },
 	"outbound":       func(s *RoutingContext, r routing.Route) { s.OutboundTag = r.GetOutboundTag() },
+	"rule":           func(s *RoutingContext, r routing.Route) { s.RuleTag = r.GetRuleTag() },
+	"proxy_identity": func(s *RoutingContext, r routing.Route) { s.ProxyIdentity = selectedProxyIdentity(r) },
 }
 
 // AsProtobufMessage takes selectors of fields and returns a function to convert routing.Route to protobuf RoutingContext.
@@ -97,6 +99,9 @@ func AsProtobufMessage(fieldSelectors []string) func(routing.Route) *RoutingCont
 		message := new(RoutingContext)
 		for _, init := range initializers {
 			init(message, ctx)
+		}
+		if provenance, ok := ctx.(interface{ GetSimulated() bool }); ok {
+			message.Simulated = provenance.GetSimulated()
 		}
 		return message
 	}

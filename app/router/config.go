@@ -7,18 +7,20 @@ import (
 	"strings"
 
 	"github.com/xtls/xray-core/common/errors"
+	"github.com/xtls/xray-core/common/protocol/proxyidentity"
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/features/routing"
 )
 
 type Rule struct {
-	Tag       string
-	RuleTag   string
-	Balancer  *Balancer
-	Condition Condition
-	Webhook   *WebhookNotifier
-	Config    *RoutingRule
-	userPlan  *userRulePlan
+	Tag            string
+	RuleTag        string
+	Balancer       *Balancer
+	Condition      Condition
+	Webhook        *WebhookNotifier
+	Config         *RoutingRule
+	userPlan       *userRulePlan
+	IdentityAction *proxyidentity.Action
 }
 
 // GetTag is the rule's tag, or its balancer's pick at that balancer's level only. Routing resolves a

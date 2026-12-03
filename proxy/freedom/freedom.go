@@ -263,6 +263,11 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 	ob.Name = "freedom"
 	ob.CanSpliceCopy = 1
 	inbound := session.InboundFromContext(ctx)
+	identityAction := session.ProxyIdentityFromContext(ctx)
+	if identityAction != nil && (h.ValidateProxyIdentityTarget() != nil || ob.Target.Network != net.Network_TCP) {
+		identityAction.Reject()
+		return errors.New("unsupported proxy identity dispatch")
+	}
 	var defaultRule *FinalRule
 	if !h.usesDialerProxy { // freedom is not the final outbound, final rules do not apply (and the domain is not resolved)
 		defaultRule = getDefaultFinalRule(inbound)
@@ -343,7 +348,7 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 			}
 		}
 
-		rawConn, err := dialer.Dial(ctx, destination)
+		rawConn, err := dialer.Dial(session.WithoutProxyIdentity(ctx), destination)
 		if err != nil {
 			return err
 		}
@@ -366,7 +371,20 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 		}
 	}
 
-	if h.config.ProxyProtocol > 0 && h.config.ProxyProtocol <= 2 {
+	if identityAction != nil {
+		var writeErr error
+		err := withIdentityWrite(ctx, conn, func() error {
+			writeErr = h.writeProxyIdentity(ctx, conn, identityAction, inbound)
+			return writeErr
+		})
+		if err != nil {
+			if writeErr == nil {
+				identityAction.Reject()
+			}
+			conn.Close()
+			return err
+		}
+	} else if h.config.ProxyProtocol > 0 && h.config.ProxyProtocol <= 2 {
 		version := byte(h.config.ProxyProtocol)
 		header, headerErr := forwardingHeader(version, inbound, conn.RemoteAddr())
 		if headerErr != nil {

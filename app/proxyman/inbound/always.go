@@ -100,7 +100,8 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 		mss.QuicStats.LifecycleEpoch = epoch
 	}
 
-	newCtx := session.ContextWithInbound(ctx, &session.Inbound{Tag: tag, Source: src, LifecycleEpoch: epoch})
+	instanceID := session.NewLifecycleID()
+	newCtx := session.ContextWithInbound(ctx, &session.Inbound{Tag: tag, OriginTag: tag, InstanceID: instanceID, Source: src, LifecycleEpoch: epoch})
 	newCtx = session.ContextWithContent(newCtx, &session.Content{SniffingRequest: sniffingRequest})
 	newCtx = session.ContextWithStreamSettings(newCtx, mss)
 
@@ -114,7 +115,7 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 	}
 
 	h := &AlwaysOnInboundHandler{
-		instanceID:     session.NewLifecycleID(),
+		instanceID:     instanceID,
 		epoch:          epoch,
 		receiverConfig: receiverConfig,
 		proxyConfig:    proxyConfig,
@@ -143,6 +144,7 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 			errors.LogDebug(ctx, "creating unix domain socket worker on ", address)
 
 			worker := &dsWorker{
+				instanceID:      instanceID,
 				ownership:       streamOwnership{epoch: epoch},
 				address:         address,
 				proxy:           p,
@@ -165,6 +167,7 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 						errors.LogDebug(ctx, "creating stream worker on ", address, ":", port)
 
 						worker := &tcpWorker{
+							instanceID:      instanceID,
 							ownership:       streamOwnership{epoch: epoch},
 							address:         address,
 							port:            net.Port(port),
@@ -183,6 +186,7 @@ func NewAlwaysOnInboundHandler(ctx context.Context, tag string, receiverConfig *
 
 					if net.HasNetwork(nl, net.Network_UDP) {
 						worker := &udpWorker{
+							instanceID:      instanceID,
 							tag:             tag,
 							proxy:           p,
 							address:         address,

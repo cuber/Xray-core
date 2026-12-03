@@ -159,9 +159,10 @@ func (c *RouterConfig) Build() (*router.Config, error) {
 }
 
 type RouterRule struct {
-	RuleTag     string `json:"ruleTag"`
-	OutboundTag string `json:"outboundTag"`
-	BalancerTag string `json:"balancerTag"`
+	RuleTag       string          `json:"ruleTag"`
+	OutboundTag   string          `json:"outboundTag"`
+	BalancerTag   string          `json:"balancerTag"`
+	ProxyProtocol json.RawMessage `json:"proxyProtocol"`
 }
 
 type WebhookRuleConfig struct {
@@ -199,6 +200,16 @@ func parseFieldRule(msg json.RawMessage) (*router.RoutingRule, error) {
 	}
 
 	rule := new(router.RoutingRule)
+	if len(rawFieldRule.ProxyProtocol) != 0 {
+		policy, err := buildRouteProxyIdentity(rawFieldRule.ProxyProtocol)
+		if err != nil {
+			return nil, err
+		}
+		if rawFieldRule.BalancerTag != "" {
+			return nil, errors.New("proxy identity cannot target a balancer")
+		}
+		rule.ProxyProtocol = policy
+	}
 	rule.RuleTag = rawFieldRule.RuleTag
 	switch {
 	case len(rawFieldRule.OutboundTag) > 0:

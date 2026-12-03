@@ -18,6 +18,7 @@ reference sibling repositories as integration evidence, not implementation input
 
 | ID | Contract |
 |---|---|
+| [030](030-route-proxy-identity/spec.md) | Route-scoped encrypted proxy identity: explicitly opted-in TCP-to-local-Unix Freedom dispatches carry the authenticated full email/inbound in AES-256-GCM PROXY v2 metadata; single-pick/action isolation, secret-free runtime control plane and shared-socket consumer contract. Approved 2026-12-03; specification first, not implemented or deployed. |
 | [001](001-core-fork-contracts/spec.md) | Fork inventory, reconstruction and acceptance index |
 | [002](002-core-connection-lifecycle/spec.md) | Dispatch and Hy2 connection lifecycle |
 | [003](003-core-listeners-uds/spec.md) | Multi-address listeners and Unix sockets |
@@ -81,7 +82,14 @@ last in the original 001-008 reconstruction. Later features allocate new IDs.
 On 2026-09-27 the user authorized repository-local renumbering: old global
 005/006/007/008/009/010/011/012 map to local 001/002/003/004/005/006/007/008.
 Historical hashes, requirement IDs, test names and evidence filenames remain
-provenance, not allocations in the new sequence. Next spec: 030; next draft: 010.
+provenance, not allocations in the new sequence. Next spec: 031; next draft: 010.
+
+[Route-scoped encrypted identity](030-route-proxy-identity/spec.md) was approved
+2026-12-03 with an explicit specification-first instruction. It owns a narrow
+local-stream identity action inspired by draft006, not that draft's broader
+numeric route overrides, remote forwarding or UDP proposal. No source, build,
+pin or deployment is completed by this allocation. Its receiver belongs to
+Sidecar030 and its private integration to Config056, independently numbered.
 
 [Observatory Runtime Configuration](029-observatory-runtime-config/spec.md) was promoted from
 Core draft009 to spec029 on 2026-12-03 at the user's implementation request. Draft009 stays reserved;

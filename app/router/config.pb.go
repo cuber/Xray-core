@@ -73,7 +73,7 @@ func (x Config_DomainStrategy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Config_DomainStrategy.Descriptor instead.
 func (Config_DomainStrategy) EnumDescriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{6, 0}
+	return file_app_router_config_proto_rawDescGZIP(), []int{8, 0}
 }
 
 type RoutingRule struct {
@@ -108,7 +108,8 @@ type RoutingRule struct {
 	Process        []string       `protobuf:"bytes,21,rep,name=process,proto3" json:"process,omitempty"`
 	Webhook        *WebhookConfig `protobuf:"bytes,22,opt,name=webhook,proto3" json:"webhook,omitempty"`
 	// List of operating systems for matching the one Xray itself is running on.
-	LocalOs       []string `protobuf:"bytes,23,rep,name=local_os,json=localOs,proto3" json:"local_os,omitempty"`
+	LocalOs       []string            `protobuf:"bytes,23,rep,name=local_os,json=localOs,proto3" json:"local_os,omitempty"`
+	ProxyProtocol *RouteProxyProtocol `protobuf:"bytes,24,opt,name=proxy_protocol,json=proxyProtocol,proto3" json:"proxy_protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -287,6 +288,13 @@ func (x *RoutingRule) GetLocalOs() []string {
 	return nil
 }
 
+func (x *RoutingRule) GetProxyProtocol() *RouteProxyProtocol {
+	if x != nil {
+		return x.ProxyProtocol
+	}
+	return nil
+}
+
 type isRoutingRule_TargetTag interface {
 	isRoutingRule_TargetTag()
 }
@@ -305,6 +313,103 @@ func (*RoutingRule_Tag) isRoutingRule_TargetTag() {}
 
 func (*RoutingRule_BalancingTag) isRoutingRule_TargetTag() {}
 
+type RouteProxyIdentity struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Admission-only secret; cleared from every published inspection snapshot.
+	Key           []byte `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RouteProxyIdentity) Reset() {
+	*x = RouteProxyIdentity{}
+	mi := &file_app_router_config_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RouteProxyIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RouteProxyIdentity) ProtoMessage() {}
+
+func (x *RouteProxyIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_config_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RouteProxyIdentity.ProtoReflect.Descriptor instead.
+func (*RouteProxyIdentity) Descriptor() ([]byte, []int) {
+	return file_app_router_config_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *RouteProxyIdentity) GetKey() []byte {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+type RouteProxyProtocol struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       uint32                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	Identity      *RouteProxyIdentity    `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RouteProxyProtocol) Reset() {
+	*x = RouteProxyProtocol{}
+	mi := &file_app_router_config_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RouteProxyProtocol) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RouteProxyProtocol) ProtoMessage() {}
+
+func (x *RouteProxyProtocol) ProtoReflect() protoreflect.Message {
+	mi := &file_app_router_config_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RouteProxyProtocol.ProtoReflect.Descriptor instead.
+func (*RouteProxyProtocol) Descriptor() ([]byte, []int) {
+	return file_app_router_config_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RouteProxyProtocol) GetVersion() uint32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *RouteProxyProtocol) GetIdentity() *RouteProxyIdentity {
+	if x != nil {
+		return x.Identity
+	}
+	return nil
+}
+
 type WebhookConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -316,7 +421,7 @@ type WebhookConfig struct {
 
 func (x *WebhookConfig) Reset() {
 	*x = WebhookConfig{}
-	mi := &file_app_router_config_proto_msgTypes[1]
+	mi := &file_app_router_config_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -328,7 +433,7 @@ func (x *WebhookConfig) String() string {
 func (*WebhookConfig) ProtoMessage() {}
 
 func (x *WebhookConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[1]
+	mi := &file_app_router_config_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -341,7 +446,7 @@ func (x *WebhookConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WebhookConfig.ProtoReflect.Descriptor instead.
 func (*WebhookConfig) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{1}
+	return file_app_router_config_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WebhookConfig) GetUrl() string {
@@ -380,7 +485,7 @@ type BalancingRule struct {
 
 func (x *BalancingRule) Reset() {
 	*x = BalancingRule{}
-	mi := &file_app_router_config_proto_msgTypes[2]
+	mi := &file_app_router_config_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +497,7 @@ func (x *BalancingRule) String() string {
 func (*BalancingRule) ProtoMessage() {}
 
 func (x *BalancingRule) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[2]
+	mi := &file_app_router_config_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +510,7 @@ func (x *BalancingRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BalancingRule.ProtoReflect.Descriptor instead.
 func (*BalancingRule) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{2}
+	return file_app_router_config_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *BalancingRule) GetTag() string {
@@ -461,7 +566,7 @@ type StrategyWeight struct {
 
 func (x *StrategyWeight) Reset() {
 	*x = StrategyWeight{}
-	mi := &file_app_router_config_proto_msgTypes[3]
+	mi := &file_app_router_config_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -473,7 +578,7 @@ func (x *StrategyWeight) String() string {
 func (*StrategyWeight) ProtoMessage() {}
 
 func (x *StrategyWeight) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[3]
+	mi := &file_app_router_config_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -486,7 +591,7 @@ func (x *StrategyWeight) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyWeight.ProtoReflect.Descriptor instead.
 func (*StrategyWeight) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{3}
+	return file_app_router_config_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *StrategyWeight) GetRegexp() bool {
@@ -528,7 +633,7 @@ type StrategyLeastLoadConfig struct {
 
 func (x *StrategyLeastLoadConfig) Reset() {
 	*x = StrategyLeastLoadConfig{}
-	mi := &file_app_router_config_proto_msgTypes[4]
+	mi := &file_app_router_config_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -540,7 +645,7 @@ func (x *StrategyLeastLoadConfig) String() string {
 func (*StrategyLeastLoadConfig) ProtoMessage() {}
 
 func (x *StrategyLeastLoadConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[4]
+	mi := &file_app_router_config_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -553,7 +658,7 @@ func (x *StrategyLeastLoadConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyLeastLoadConfig.ProtoReflect.Descriptor instead.
 func (*StrategyLeastLoadConfig) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{4}
+	return file_app_router_config_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StrategyLeastLoadConfig) GetCosts() []*StrategyWeight {
@@ -610,7 +715,7 @@ type StrategyWeightedLeastPingConfig struct {
 
 func (x *StrategyWeightedLeastPingConfig) Reset() {
 	*x = StrategyWeightedLeastPingConfig{}
-	mi := &file_app_router_config_proto_msgTypes[5]
+	mi := &file_app_router_config_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +727,7 @@ func (x *StrategyWeightedLeastPingConfig) String() string {
 func (*StrategyWeightedLeastPingConfig) ProtoMessage() {}
 
 func (x *StrategyWeightedLeastPingConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[5]
+	mi := &file_app_router_config_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +740,7 @@ func (x *StrategyWeightedLeastPingConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyWeightedLeastPingConfig.ProtoReflect.Descriptor instead.
 func (*StrategyWeightedLeastPingConfig) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{5}
+	return file_app_router_config_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *StrategyWeightedLeastPingConfig) GetWeights() []*StrategyWeight {
@@ -685,7 +790,7 @@ type Config struct {
 
 func (x *Config) Reset() {
 	*x = Config{}
-	mi := &file_app_router_config_proto_msgTypes[6]
+	mi := &file_app_router_config_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +802,7 @@ func (x *Config) String() string {
 func (*Config) ProtoMessage() {}
 
 func (x *Config) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[6]
+	mi := &file_app_router_config_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +815,7 @@ func (x *Config) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Config.ProtoReflect.Descriptor instead.
 func (*Config) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{6}
+	return file_app_router_config_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Config) GetDomainStrategy() Config_DomainStrategy {
@@ -755,7 +860,7 @@ type StrategyThresholdLeastPingConfig struct {
 
 func (x *StrategyThresholdLeastPingConfig) Reset() {
 	*x = StrategyThresholdLeastPingConfig{}
-	mi := &file_app_router_config_proto_msgTypes[7]
+	mi := &file_app_router_config_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -767,7 +872,7 @@ func (x *StrategyThresholdLeastPingConfig) String() string {
 func (*StrategyThresholdLeastPingConfig) ProtoMessage() {}
 
 func (x *StrategyThresholdLeastPingConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_app_router_config_proto_msgTypes[7]
+	mi := &file_app_router_config_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +885,7 @@ func (x *StrategyThresholdLeastPingConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyThresholdLeastPingConfig.ProtoReflect.Descriptor instead.
 func (*StrategyThresholdLeastPingConfig) Descriptor() ([]byte, []int) {
-	return file_app_router_config_proto_rawDescGZIP(), []int{7}
+	return file_app_router_config_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *StrategyThresholdLeastPingConfig) GetMaxRTT() int64 {
@@ -801,7 +906,7 @@ var File_app_router_config_proto protoreflect.FileDescriptor
 
 const file_app_router_config_proto_rawDesc = "" +
 	"\n" +
-	"\x17app/router/config.proto\x12\x0fxray.app.router\x1a!common/serial/typed_message.proto\x1a\x15common/net/port.proto\x1a\x18common/net/network.proto\x1a\x1bcommon/geodata/geodat.proto\"\xdc\a\n" +
+	"\x17app/router/config.proto\x12\x0fxray.app.router\x1a!common/serial/typed_message.proto\x1a\x15common/net/port.proto\x1a\x18common/net/network.proto\x1a\x1bcommon/geodata/geodat.proto\"\xa8\b\n" +
 	"\vRoutingRule\x12\x12\n" +
 	"\x03tag\x18\x01 \x01(\tH\x00R\x03tag\x12%\n" +
 	"\rbalancing_tag\x18\f \x01(\tH\x00R\fbalancingTag\x12\x19\n" +
@@ -826,12 +931,18 @@ const file_app_router_config_proto_rawDesc = "" +
 	"\x10vless_route_list\x18\x14 \x01(\v2\x19.xray.common.net.PortListR\x0evlessRouteList\x12\x18\n" +
 	"\aprocess\x18\x15 \x03(\tR\aprocess\x128\n" +
 	"\awebhook\x18\x16 \x01(\v2\x1e.xray.app.router.WebhookConfigR\awebhook\x12\x19\n" +
-	"\blocal_os\x18\x17 \x03(\tR\alocalOs\x1a=\n" +
+	"\blocal_os\x18\x17 \x03(\tR\alocalOs\x12J\n" +
+	"\x0eproxy_protocol\x18\x18 \x01(\v2#.xray.app.router.RouteProxyProtocolR\rproxyProtocol\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\f\n" +
 	"\n" +
-	"target_tag\"\xca\x01\n" +
+	"target_tag\"&\n" +
+	"\x12RouteProxyIdentity\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\fR\x03key\"o\n" +
+	"\x12RouteProxyProtocol\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\rR\aversion\x12?\n" +
+	"\bidentity\x18\x02 \x01(\v2#.xray.app.router.RouteProxyIdentityR\bidentity\"\xca\x01\n" +
 	"\rWebhookConfig\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12$\n" +
 	"\rdeduplication\x18\x02 \x01(\rR\rdeduplication\x12E\n" +
@@ -894,49 +1005,53 @@ func file_app_router_config_proto_rawDescGZIP() []byte {
 }
 
 var file_app_router_config_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_app_router_config_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_app_router_config_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_app_router_config_proto_goTypes = []any{
 	(Config_DomainStrategy)(0),               // 0: xray.app.router.Config.DomainStrategy
 	(*RoutingRule)(nil),                      // 1: xray.app.router.RoutingRule
-	(*WebhookConfig)(nil),                    // 2: xray.app.router.WebhookConfig
-	(*BalancingRule)(nil),                    // 3: xray.app.router.BalancingRule
-	(*StrategyWeight)(nil),                   // 4: xray.app.router.StrategyWeight
-	(*StrategyLeastLoadConfig)(nil),          // 5: xray.app.router.StrategyLeastLoadConfig
-	(*StrategyWeightedLeastPingConfig)(nil),  // 6: xray.app.router.StrategyWeightedLeastPingConfig
-	(*Config)(nil),                           // 7: xray.app.router.Config
-	(*StrategyThresholdLeastPingConfig)(nil), // 8: xray.app.router.StrategyThresholdLeastPingConfig
-	nil,                                      // 9: xray.app.router.RoutingRule.AttributesEntry
-	nil,                                      // 10: xray.app.router.WebhookConfig.HeadersEntry
-	(*geodata.DomainRule)(nil),               // 11: xray.common.geodata.DomainRule
-	(*geodata.IPRule)(nil),                   // 12: xray.common.geodata.IPRule
-	(*net.PortList)(nil),                     // 13: xray.common.net.PortList
-	(net.Network)(0),                         // 14: xray.common.net.Network
-	(*serial.TypedMessage)(nil),              // 15: xray.common.serial.TypedMessage
+	(*RouteProxyIdentity)(nil),               // 2: xray.app.router.RouteProxyIdentity
+	(*RouteProxyProtocol)(nil),               // 3: xray.app.router.RouteProxyProtocol
+	(*WebhookConfig)(nil),                    // 4: xray.app.router.WebhookConfig
+	(*BalancingRule)(nil),                    // 5: xray.app.router.BalancingRule
+	(*StrategyWeight)(nil),                   // 6: xray.app.router.StrategyWeight
+	(*StrategyLeastLoadConfig)(nil),          // 7: xray.app.router.StrategyLeastLoadConfig
+	(*StrategyWeightedLeastPingConfig)(nil),  // 8: xray.app.router.StrategyWeightedLeastPingConfig
+	(*Config)(nil),                           // 9: xray.app.router.Config
+	(*StrategyThresholdLeastPingConfig)(nil), // 10: xray.app.router.StrategyThresholdLeastPingConfig
+	nil,                                      // 11: xray.app.router.RoutingRule.AttributesEntry
+	nil,                                      // 12: xray.app.router.WebhookConfig.HeadersEntry
+	(*geodata.DomainRule)(nil),               // 13: xray.common.geodata.DomainRule
+	(*geodata.IPRule)(nil),                   // 14: xray.common.geodata.IPRule
+	(*net.PortList)(nil),                     // 15: xray.common.net.PortList
+	(net.Network)(0),                         // 16: xray.common.net.Network
+	(*serial.TypedMessage)(nil),              // 17: xray.common.serial.TypedMessage
 }
 var file_app_router_config_proto_depIdxs = []int32{
-	11, // 0: xray.app.router.RoutingRule.domain:type_name -> xray.common.geodata.DomainRule
-	12, // 1: xray.app.router.RoutingRule.ip:type_name -> xray.common.geodata.IPRule
-	13, // 2: xray.app.router.RoutingRule.port_list:type_name -> xray.common.net.PortList
-	14, // 3: xray.app.router.RoutingRule.networks:type_name -> xray.common.net.Network
-	12, // 4: xray.app.router.RoutingRule.source_ip:type_name -> xray.common.geodata.IPRule
-	13, // 5: xray.app.router.RoutingRule.source_port_list:type_name -> xray.common.net.PortList
-	9,  // 6: xray.app.router.RoutingRule.attributes:type_name -> xray.app.router.RoutingRule.AttributesEntry
-	12, // 7: xray.app.router.RoutingRule.local_ip:type_name -> xray.common.geodata.IPRule
-	13, // 8: xray.app.router.RoutingRule.local_port_list:type_name -> xray.common.net.PortList
-	13, // 9: xray.app.router.RoutingRule.vless_route_list:type_name -> xray.common.net.PortList
-	2,  // 10: xray.app.router.RoutingRule.webhook:type_name -> xray.app.router.WebhookConfig
-	10, // 11: xray.app.router.WebhookConfig.headers:type_name -> xray.app.router.WebhookConfig.HeadersEntry
-	15, // 12: xray.app.router.BalancingRule.strategy_settings:type_name -> xray.common.serial.TypedMessage
-	4,  // 13: xray.app.router.StrategyLeastLoadConfig.costs:type_name -> xray.app.router.StrategyWeight
-	4,  // 14: xray.app.router.StrategyWeightedLeastPingConfig.weights:type_name -> xray.app.router.StrategyWeight
-	0,  // 15: xray.app.router.Config.domain_strategy:type_name -> xray.app.router.Config.DomainStrategy
-	1,  // 16: xray.app.router.Config.rule:type_name -> xray.app.router.RoutingRule
-	3,  // 17: xray.app.router.Config.balancing_rule:type_name -> xray.app.router.BalancingRule
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	13, // 0: xray.app.router.RoutingRule.domain:type_name -> xray.common.geodata.DomainRule
+	14, // 1: xray.app.router.RoutingRule.ip:type_name -> xray.common.geodata.IPRule
+	15, // 2: xray.app.router.RoutingRule.port_list:type_name -> xray.common.net.PortList
+	16, // 3: xray.app.router.RoutingRule.networks:type_name -> xray.common.net.Network
+	14, // 4: xray.app.router.RoutingRule.source_ip:type_name -> xray.common.geodata.IPRule
+	15, // 5: xray.app.router.RoutingRule.source_port_list:type_name -> xray.common.net.PortList
+	11, // 6: xray.app.router.RoutingRule.attributes:type_name -> xray.app.router.RoutingRule.AttributesEntry
+	14, // 7: xray.app.router.RoutingRule.local_ip:type_name -> xray.common.geodata.IPRule
+	15, // 8: xray.app.router.RoutingRule.local_port_list:type_name -> xray.common.net.PortList
+	15, // 9: xray.app.router.RoutingRule.vless_route_list:type_name -> xray.common.net.PortList
+	4,  // 10: xray.app.router.RoutingRule.webhook:type_name -> xray.app.router.WebhookConfig
+	3,  // 11: xray.app.router.RoutingRule.proxy_protocol:type_name -> xray.app.router.RouteProxyProtocol
+	2,  // 12: xray.app.router.RouteProxyProtocol.identity:type_name -> xray.app.router.RouteProxyIdentity
+	12, // 13: xray.app.router.WebhookConfig.headers:type_name -> xray.app.router.WebhookConfig.HeadersEntry
+	17, // 14: xray.app.router.BalancingRule.strategy_settings:type_name -> xray.common.serial.TypedMessage
+	6,  // 15: xray.app.router.StrategyLeastLoadConfig.costs:type_name -> xray.app.router.StrategyWeight
+	6,  // 16: xray.app.router.StrategyWeightedLeastPingConfig.weights:type_name -> xray.app.router.StrategyWeight
+	0,  // 17: xray.app.router.Config.domain_strategy:type_name -> xray.app.router.Config.DomainStrategy
+	1,  // 18: xray.app.router.Config.rule:type_name -> xray.app.router.RoutingRule
+	5,  // 19: xray.app.router.Config.balancing_rule:type_name -> xray.app.router.BalancingRule
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_app_router_config_proto_init() }
@@ -954,7 +1069,7 @@ func file_app_router_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_router_config_proto_rawDesc), len(file_app_router_config_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

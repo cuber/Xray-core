@@ -30,6 +30,34 @@ message RoutingContext {
   repeated bytes LocalIPs = 13;
   uint32 LocalPort = 14;
   uint32 VlessRoute = 15;
+  // Core030: the selected action, never claims or key material.
+  ProxyIdentityAction proxy_identity = 16;
+  // TestRoute output (including published output) is not a real dispatch.
+  bool simulated = 17;
+  string rule_tag = 18;
+}
+
+message ProxyIdentityAction {
+  uint32 proxy_protocol_version = 1;
+  uint32 identity_version = 2;
+  bool enabled = 3;
+}
+
+message GetProxyIdentityInfoRequest {}
+
+// Core030: one current compiled-rule snapshot. Counters cover loaded actions
+// only, not retired rules or previous instances sharing the same key. The
+// encryption count includes sealed records that were never fully written.
+message GetProxyIdentityInfoResponse {
+  string instance_id = 1;
+  uint32 proxy_protocol_version = 2;
+  uint32 identity_version = 3;
+  string algorithm = 4;
+  string scope = 5;
+  repeated string rule_tags = 6;
+  uint64 emitted = 7;
+  uint64 rejected = 8;
+  uint64 encryptions = 9;
 }
 
 // SubscribeRoutingStatsRequest subscribes to routing statistics channel if
@@ -48,6 +76,10 @@ message RoutingContext {
 //  - attributes: Select connection's additional attributes.
 //  - outbound: Equivalent as "outbound" and "outbound_group", select both
 //  outbound tag and outbound group tags.
+//  - proxy_identity: Selects the secret-free selected action.
+//  - rule: Selects the chosen rule tag.
+// Simulated selection provenance is always returned. The existing user selector
+// is unchanged by identity actions; proxy_identity contains no claims or keys.
 // * If FieldSelectors is left empty, all fields will be returned.
 message SubscribeRoutingStatsRequest {
   repeated string FieldSelectors = 1;
@@ -273,6 +305,7 @@ service RoutingService {
 
   rpc ListRule(ListRuleRequest) returns (ListRuleResponse) {}
   rpc GetUserMatcherInfo(GetUserMatcherInfoRequest) returns (GetUserMatcherInfoResponse) {}
+  rpc GetProxyIdentityInfo(GetProxyIdentityInfoRequest) returns (GetProxyIdentityInfoResponse) {}
 }
 
 message Config {}

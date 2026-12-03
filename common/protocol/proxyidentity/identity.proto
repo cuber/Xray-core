@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package xray.common.protocol.proxyidentity;
+option go_package = "github.com/xtls/xray-core/common/protocol/proxyidentity";
+
+// Claims describes one authenticated logical stream, not its shared carrier.
+message Claims {
+  string core_instance_id = 1;
+  string inbound_instance_id = 2;
+  string inbound_tag = 3;
+  string email = 4;
+  string rule_tag = 5;
+  int64 issued_unix_ns = 6;
+}

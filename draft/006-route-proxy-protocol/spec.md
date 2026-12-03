@@ -16,6 +16,14 @@
 
 ## Current Need And Decision
 
+2026-12-03 follow-up: a new authenticated local-service consumer was approved
+as [Core030](../../spec/030-route-proxy-identity/spec.md), with a strict object
+route action, AES-GCM identity TLV and a separately owned receiver. That narrow
+contract is authoritative for identity forwarding. This draft's general
+Inherit/Disable/Force, v1, remote and UDP extensions remain deferred; do not
+implement them as an incidental dependency. The original investigation below
+records the2026-11-23 return-loop decision, not an absence of every future need.
+
 The coordinating operations investigation reports that the existing return-loop
 consumers now use fresh-IP discovery, cached ASN enrichment and an independent
 Cloudflare HTTP/2 passthrough. No active probe references a return path. Remaining

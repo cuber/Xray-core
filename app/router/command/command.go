@@ -271,6 +271,7 @@ func (s *routingServer) TestRoute(ctx context.Context, request *TestRouteRequest
 	if err != nil {
 		return nil, err
 	}
+	route = simulatedRoute{route}
 	if request.PublishResult && s.routingStats != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 		// Publish queues ctx for asynchronous delivery; release it at its

@@ -21,7 +21,7 @@ import (
 
 // notConditions are the RoutingRule fields that say where a rule leads, not when it matches. Any
 // other field, an upstream addition included, counts as a condition that may hold.
-var notConditions = map[protoreflect.Name]bool{"tag": true, "balancing_tag": true, "rule_tag": true, "webhook": true}
+var notConditions = map[protoreflect.Name]bool{"tag": true, "balancing_tag": true, "rule_tag": true, "webhook": true, "proxy_protocol": true}
 
 // matchesOnInboundOnly says whether the inbound tag is the rule's only condition: for a state it
 // names, the rule then certainly matches and later rules are never reached.
@@ -261,6 +261,9 @@ func shortestCycle(edges map[string][]loopEdge, component []string) string {
 // S3.3), with Core spec019 M6. The first call is the start check: from then on a routing change
 // runs M6 too, when the handlers and the observatory are in place.
 func (r *Router) CheckLoopbackLoops(handlers []outbound.Handler, def outbound.Handler) error {
+	if err := checkProxyIdentityTargets(*r.rules.Load(), handlers); err != nil {
+		return err
+	}
 	balancers := *r.balancers.Load()
 	if err := r.checkMemberObservation(balancers, handlers); err != nil {
 		return err
@@ -370,6 +373,9 @@ func (r *Router) guardRouting(rules []*Rule, balancers map[string]*Balancer, ove
 	}
 	handlers := r.ohm.ListHandlers(r.ctx)
 	if r.started.Load() { // before the start check, handlers are still being added (spec019 M6)
+		if err := checkProxyIdentityTargets(rules, handlers); err != nil {
+			return err
+		}
 		if err := r.checkMemberObservation(balancers, handlers); err != nil {
 			return err
 		}

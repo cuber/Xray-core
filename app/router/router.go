@@ -10,6 +10,7 @@ import (
 
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/errors"
+	"github.com/xtls/xray-core/common/protocol/proxyidentity"
 	"github.com/xtls/xray-core/common/protocol/userroute"
 	"github.com/xtls/xray-core/common/serial"
 	"github.com/xtls/xray-core/core"
@@ -57,6 +58,7 @@ type Route struct {
 	outboundTag       string
 	ruleTag           string
 	rule              *RoutingRule
+	identityAction    *proxyidentity.Action
 }
 
 func cloneRoutingRule(rule *RoutingRule) *RoutingRule {
@@ -120,7 +122,7 @@ func (r *Router) pickRoute(ctx routing.Context, user *userEvaluation, view *user
 	if err != nil {
 		return nil, err
 	}
-	return &Route{Context: ctx, outboundTag: tag, ruleTag: rule.RuleTag, rule: rule.Config}, nil
+	return &Route{Context: ctx, outboundTag: tag, ruleTag: rule.RuleTag, rule: rule.Config, identityAction: rule.IdentityAction}, nil
 }
 
 // PickRouteTags is an optional Dispatcher fast path, not an extension of the
@@ -232,16 +234,24 @@ func (r *Router) reloadRules(config *Config, shouldAppend bool, newWebhook func(
 	for _, rule := range config.Rule {
 		// Own both matcher inputs and metadata independently of the caller.
 		rule = cloneRoutingRule(rule)
+		if r.script != nil && rule.ProxyProtocol != nil {
+			return errors.New("proxy identity requires field routing, not a routing script")
+		}
 		cond, err := rule.BuildCondition()
 		if err != nil {
 			return err
 		}
+		identity, err := compileProxyIdentity(rule)
+		if err != nil {
+			return err
+		}
 		rr := &Rule{
-			Condition: cond,
-			userPlan:  compileUserRulePlan(cond),
-			Tag:       rule.GetTag(),
-			RuleTag:   rule.GetRuleTag(),
-			Config:    rule,
+			Condition:      cond,
+			userPlan:       compileUserRulePlan(cond),
+			Tag:            rule.GetTag(),
+			RuleTag:        rule.GetRuleTag(),
+			Config:         rule,
+			IdentityAction: identity,
 		}
 		if rr.RuleTag != "" && existTags[rr.RuleTag] {
 			return errors.New("duplicate ruleTag ", rr.RuleTag)
@@ -329,9 +339,10 @@ func (r *Router) ListRule() []routing.Route {
 	ruleList := make([]routing.Route, 0, len(rules))
 	for _, rule := range rules {
 		ruleList = append(ruleList, &Route{
-			outboundTag: rule.Tag,
-			ruleTag:     rule.RuleTag,
-			rule:        rule.Config,
+			outboundTag:    rule.Tag,
+			ruleTag:        rule.RuleTag,
+			rule:           rule.Config,
+			identityAction: rule.IdentityAction,
 		})
 	}
 	return ruleList
