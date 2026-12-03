@@ -8,4 +8,4 @@
 - [x] T006 [US-001] Extend only the Freedom local-stream writer, with one header and strict failures -- V09--V10; integrated writer/native/counter ordinary/race passed.
 - [x] T007 [US-003] Implement secret-free ListRule/TestRoute/event output and GetProxyIdentityInfo -- scoped real gRPC ordinary/race passed; see control-plane-codec-20261203.md. Final compatibility review and integrated regression remain T008.
 - [x] T008 [US-002] Run local native/race/fuzz/regression/benchmark matrix and record all failures/skips -- local-20261203.md retains the first-run fixture collision and successful repeats; not remote stability or an opt-in acceptance claim.
-- [ ] T009 [US-003] After separate authorization, make local append commit and isolated clean two-platform candidate; no approved artifact/pin/push/deploy -- depends T008.
+- [x] T009 [US-003] Authorized local append source and clean isolated two-platform wrapper candidate completed; final source/artifact receipts are in private Config056 local-20261203.md. No approved artifact/pin/push/deploy; remote stability remains separate.

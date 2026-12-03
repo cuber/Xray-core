@@ -1,6 +1,6 @@
 # Route-Scoped Encrypted Proxy Identity
 
-- Status: Implementing, 2026-12-03; specification preceded source changes.
+- Status: locally implemented and candidate-tested, 2026-12-03; specification preceded source changes. Production qualification is separate.
 - Authorization: the user approved the route-only, shared-Unix-socket, `identity`
   plus shared-key design and requested a specification before implementation.
   Local implementation/tests are authorized; commits, release builds, pins,
@@ -11,13 +11,14 @@
   [Sidecar030](../../../xray-sidecar/spec/030-trusted-proxy-identity/spec.md);
   private integration belongs to
   [Config056](../../../xray-config/spec/056-ping0-trusted-identity/spec.md).
-- New fields/methods are under local implementation as tracked by tasks.md;
+- New fields/methods have local implementation/verification tracked by tasks.md;
   examples are not supported by the approved production artifacts yet.
 
 Subsequent authorization2026-12-03 permits per-spec local commits and isolated
 clean-source candidate builds after tests pass. It does not permit a push,
 approved-artifact replacement, production pin update or deployment. Local
-implementation is in progress; schemas below are not yet release-qualified.
+implementation/candidate verification is recorded in local-20261203.md;
+schemas below are not yet production-release-qualified.
 
 ## Problem And Boundary
 
